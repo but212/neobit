@@ -48,6 +48,17 @@ impl TcpPacket {
     }
 }
 
+fn inspect_raw_tcp_flags(raw: u8) {
+    let parsed = TcpFlags::from_bits_retain(raw);
+    println!("Raw {:#010b} ({:#04x}) retained as: {:?}", raw, raw, parsed);
+
+    if (parsed - TcpFlags::all()).is_empty() {
+        println!("Valid flags: {:?}", parsed);
+    } else {
+        println!("Invalid flags: contains unknown bits");
+    }
+}
+
 fn main() {
     println!("=== TCP Protocol Flags ===\n");
 
@@ -72,25 +83,9 @@ fn main() {
     // Parsing raw packet flags
     println!("\n=== Parsing Raw Flags ===\n");
 
-    let raw_flags: u8 = 0b0001_0010; // SYN + ACK
-    let parsed = TcpFlags::from_bits_retain(raw_flags);
-    println!("Raw 0b0001_0010 parsed as: {:?}", parsed);
-
-    // Validate flags
-    match TcpFlags::from_bits(raw_flags) {
-        Some(flags) => println!("Valid flags: {:?}", flags),
-        None => println!("Invalid flags contain unknown bits"),
-    }
-
-    // Unknown bits handling
-    let invalid_raw: u8 = 0xFF; // All bits set
-    let retained = TcpFlags::from_bits_retain(invalid_raw);
-    println!("\nRetaining all bits 0xFF: {:?}", retained);
-
-    match TcpFlags::from_bits(invalid_raw) {
-        Some(flags) => println!("Valid: {:?}", flags),
-        None => println!("Invalid: contains unknown bits"),
-    }
+    inspect_raw_tcp_flags(0b0001_0010); // SYN + ACK
+    println!();
+    inspect_raw_tcp_flags(0xFF); // All bits set (includes unknown bits if any)
 
     // Packet inspection
     println!("\n=== Packet Inspection ===\n");

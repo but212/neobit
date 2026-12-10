@@ -23,7 +23,7 @@ fn main() {
 
     // Get all flags
     let all = Permissions::all();
-    assert!(all.contains(Permissions::READ | Permissions::WRITE | Permissions::EXECUTE));
+    assert!(all.is_all());
 
     // Validate bits safely
     let valid = Permissions::from_bits(0b011);

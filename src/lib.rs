@@ -62,6 +62,8 @@
 //! semantics which may produce unexpected results.
 
 #![no_std]
+#[cfg(test)]
+extern crate std;
 
 /// Defines a bitflags struct with the specified flags.
 ///
@@ -135,8 +137,9 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub const fn from_bits(bits: $int_ty) -> ::core::option::Option<Self> {
-                if (bits & !Self::all().bits) == 0 {
-                    ::core::option::Option::Some(Self::from_bits_retain(bits))
+                let flags = Self::from_bits_retain(bits);
+                if Self::all().contains(flags) {
+                    ::core::option::Option::Some(flags)
                 } else {
                     ::core::option::Option::None
                 }
@@ -244,7 +247,7 @@ macro_rules! neobit {
             /// This is the `const fn` equivalent of the `-` operator.
             #[inline(always)]
             pub const fn difference(self, other: Self) -> Self {
-                Self::from_bits_retain(self.bits & !other.bits)
+                self.intersection(other.complement())
             }
 
             /// Returns the symmetric difference of two flags (XOR).
@@ -344,7 +347,7 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub const fn is_all_known(self) -> bool {
-                (self.bits & Self::all().bits) == Self::all().bits
+                self.contains(Self::all())
             }
 
             /// Returns `true` if all flags in `other` are contained in `self`.
@@ -361,7 +364,7 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub const fn contains(self, other: Self) -> bool {
-                (self.bits & other.bits) == other.bits
+                self.intersection(other).bits == other.bits
             }
 
             /// Returns `true` if any flags in `other` are contained in `self`.
@@ -378,7 +381,7 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub const fn intersects(self, other: Self) -> bool {
-                (self.bits & other.bits) != 0
+                !self.intersection(other).is_empty()
             }
 
             /// Inserts the flags in `other` into `self`.
@@ -394,7 +397,7 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub fn insert(&mut self, other: Self) {
-                self.bits |= other.bits;
+                *self |= other;
             }
 
             /// Removes the flags in `other` from `self`.
@@ -410,7 +413,7 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub fn remove(&mut self, other: Self) {
-                self.bits &= !other.bits;
+                *self -= other;
             }
 
             /// Toggles the flags in `other` in `self`.
@@ -428,7 +431,7 @@ macro_rules! neobit {
             /// ```
             #[inline(always)]
             pub fn toggle(&mut self, other: Self) {
-                self.bits ^= other.bits;
+                *self ^= other;
             }
         }
 
@@ -453,50 +456,10 @@ macro_rules! neobit {
             }
         }
 
-        impl ::core::ops::BitOr for $name {
-            type Output = Self;
-            #[inline(always)]
-            fn bitor(self, rhs: Self) -> Self {
-                self.union(rhs)
-            }
-        }
-
-        impl ::core::ops::BitOrAssign for $name {
-            #[inline(always)]
-            fn bitor_assign(&mut self, rhs: Self) {
-                self.insert(rhs);
-            }
-        }
-
-        impl ::core::ops::BitAnd for $name {
-            type Output = Self;
-            #[inline(always)]
-            fn bitand(self, rhs: Self) -> Self {
-                self.intersection(rhs)
-            }
-        }
-
-        impl ::core::ops::BitAndAssign for $name {
-            #[inline(always)]
-            fn bitand_assign(&mut self, rhs: Self) {
-                *self = self.intersection(rhs);
-            }
-        }
-
-        impl ::core::ops::BitXor for $name {
-            type Output = Self;
-            #[inline(always)]
-            fn bitxor(self, rhs: Self) -> Self {
-                self.symmetric_difference(rhs)
-            }
-        }
-
-        impl ::core::ops::BitXorAssign for $name {
-            #[inline(always)]
-            fn bitxor_assign(&mut self, rhs: Self) {
-                self.toggle(rhs);
-            }
-        }
+        $crate::neobit!(@impl_binop $name, BitOr, bitor, BitOrAssign, bitor_assign, union);
+        $crate::neobit!(@impl_binop $name, BitAnd, bitand, BitAndAssign, bitand_assign, intersection);
+        $crate::neobit!(@impl_binop $name, BitXor, bitxor, BitXorAssign, bitxor_assign, symmetric_difference);
+        $crate::neobit!(@impl_binop $name, Sub, sub, SubAssign, sub_assign, difference);
 
         impl ::core::ops::Not for $name {
             type Output = Self;
@@ -506,34 +469,18 @@ macro_rules! neobit {
             }
         }
 
-        impl ::core::ops::Sub for $name {
-            type Output = Self;
-            #[inline(always)]
-            fn sub(self, rhs: Self) -> Self {
-                self.difference(rhs)
-            }
-        }
-
-        impl ::core::ops::SubAssign for $name {
-            #[inline(always)]
-            fn sub_assign(&mut self, rhs: Self) {
-                self.remove(rhs);
-            }
-        }
-
         impl ::core::fmt::Debug for $name {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                 ::core::write!(f, "{}(", stringify!($name))?;
 
-                #[allow(non_snake_case)]
-                let __NEOBIT_INTERNAL_FLAGS_REGISTRY: &[(&str, $int_ty)] = &[
+                let flags_registry: &[(&str, $int_ty)] = &[
                     $((stringify!($flag_name), $flag_value),)*
                 ];
 
                 let mut bits = self.bits;
                 let mut first = true;
 
-                for &(name, value) in __NEOBIT_INTERNAL_FLAGS_REGISTRY {
+                for &(name, value) in flags_registry {
                     let is_single_bit: bool = value != 0 && (value & (value.wrapping_sub(1))) == 0;
                     if is_single_bit && (bits & value) == value {
                         if !first {
@@ -563,29 +510,34 @@ macro_rules! neobit {
             }
         }
 
-        impl ::core::fmt::Binary for $name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::Binary::fmt(&self.bits, f)
+        $crate::neobit!(@impl_fmt $name, Binary, LowerHex, UpperHex, Octal);
+    };
+
+    (@impl_binop $name:ident, $trait:ident, $fn_name:ident, $assign_trait:ident, $assign_fn:ident, $delegate:ident) => {
+        impl ::core::ops::$trait for $name {
+            type Output = Self;
+            #[inline(always)]
+            fn $fn_name(self, rhs: Self) -> Self {
+                self.$delegate(rhs)
             }
         }
 
-        impl ::core::fmt::LowerHex for $name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::LowerHex::fmt(&self.bits, f)
+        impl ::core::ops::$assign_trait for $name {
+            #[inline(always)]
+            fn $assign_fn(&mut self, rhs: Self) {
+                *self = self.$delegate(rhs);
             }
         }
+    };
 
-        impl ::core::fmt::UpperHex for $name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::UpperHex::fmt(&self.bits, f)
+    (@impl_fmt $name:ident, $($trait:ident),+ $(,)?) => {
+        $(
+            impl ::core::fmt::$trait for $name {
+                fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                    ::core::fmt::$trait::fmt(&self.bits, f)
+                }
             }
-        }
-
-        impl ::core::fmt::Octal for $name {
-            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                ::core::fmt::Octal::fmt(&self.bits, f)
-            }
-        }
+        )+
     };
 }
 
@@ -593,8 +545,8 @@ macro_rules! neobit {
 mod kani_proofs {
     //! Kani formal verification proofs for neobit.
     //!
-    //! These proof harnesses verify that all bitwise operations are panic-free
-    //! and mathematically correct across all possible input combinations.
+    //! Verifies non-trivial validation boundaries, branchless `set` bit-preservation,
+    //! and the representation isomorphism between `TestFlags` and `u8`.
 
     // Test flags for verification
     neobit! {
@@ -607,82 +559,28 @@ mod kani_proofs {
         }
     }
 
-    /// Verify that union operation never panics for any bit combination.
+    /// Verify the representation homomorphism between `TestFlags` and `u8`
+    /// across basis and derived Boolean algebra operations.
     #[kani::proof]
-    fn proof_union_no_panic() {
+    fn proof_boolean_algebra_basis() {
         let a: u8 = kani::any();
         let b: u8 = kani::any();
+        let fa = TestFlags::from_bits_retain(a);
+        let fb = TestFlags::from_bits_retain(b);
 
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        // Union should never panic
-        let result = flags_a.union(flags_b);
-
-        // Verify bitwise OR semantics
-        assert_eq!(result.bits(), a | b);
-    }
-
-    /// Verify that intersection operation never panics for any bit combination.
-    #[kani::proof]
-    fn proof_intersection_no_panic() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
-
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        // Intersection should never panic
-        let result = flags_a.intersection(flags_b);
-
-        // Verify bitwise AND semantics
-        assert_eq!(result.bits(), a & b);
-    }
-
-    /// Verify that difference operation never panics for any bit combination.
-    #[kani::proof]
-    fn proof_difference_no_panic() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
-
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        // Difference should never panic
-        let result = flags_a.difference(flags_b);
-
-        // Verify bitwise AND NOT semantics
-        assert_eq!(result.bits(), a & !b);
-    }
-
-    /// Verify that complement operation never panics for any bit combination.
-    #[kani::proof]
-    fn proof_complement_no_panic() {
-        let a: u8 = kani::any();
-
-        let flags = TestFlags::from_bits_retain(a);
-
-        // Complement should never panic
-        let result = flags.complement();
-
-        // Verify bitwise NOT semantics
-        assert_eq!(result.bits(), !a);
-    }
-
-    /// Verify that symmetric_difference operation never panics for any bit combination.
-    #[kani::proof]
-    fn proof_symmetric_difference_no_panic() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
-
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        // Symmetric difference should never panic
-        let result = flags_a.symmetric_difference(flags_b);
-
-        // Verify bitwise XOR semantics
-        assert_eq!(result.bits(), a ^ b);
+        assert_eq!(fa.union(fb).bits(), a | b);
+        assert_eq!(fa.intersection(fb).bits(), a & b);
+        assert_eq!(fa.complement().bits(), !a);
+        assert_eq!(fa.difference(fb).bits(), a & !b);
+        assert_eq!(fa.symmetric_difference(fb).bits(), a ^ b);
+        assert_eq!(fa.contains(fb), (a & b) == b);
+        assert_eq!(fa.intersects(fb), (a & b) != 0);
+        assert_eq!(fa.is_empty(), a == 0);
+        assert_eq!(fa.is_all(), a == TestFlags::all().bits());
+        assert_eq!(
+            fa.is_all_known(),
+            (a & TestFlags::all().bits()) == TestFlags::all().bits()
+        );
     }
 
     /// Verify that from_bits correctly validates bit combinations.
@@ -695,16 +593,13 @@ mod kani_proofs {
 
         let result = TestFlags::from_bits(bits);
 
-        // If bits are valid (no unknown bits set), result should be Some
         if (bits & !all_flags) == 0 {
             assert!(result.is_some());
             assert_eq!(result.unwrap().bits(), bits);
         } else {
-            // If any unknown bit is set, result should be None
             assert!(result.is_none());
         }
 
-        // Cover both branches
         kani::cover!(result.is_some(), "from_bits returns Some for valid bits");
         kani::cover!(result.is_none(), "from_bits returns None for invalid bits");
     }
@@ -719,35 +614,11 @@ mod kani_proofs {
 
         let result = TestFlags::from_bits_truncate(bits);
 
-        // Result should only have valid bits (masked with all flags)
         assert_eq!(result.bits(), bits & all_flags);
-
-        // Result should always be convertible back via from_bits
         assert!(TestFlags::from_bits(result.bits()).is_some());
     }
 
-    /// Verify that contains correctly checks flag membership.
-    ///
-    /// Property: contains(other) is true iff (self & other) == other.
-    #[kani::proof]
-    fn proof_contains_correctness() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
-
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        let contains_result = flags_a.contains(flags_b);
-
-        // Verify contains semantics
-        assert_eq!(contains_result, (a & b) == b);
-
-        // Cover both true and false cases
-        kani::cover!(contains_result, "contains returns true");
-        kani::cover!(!contains_result, "contains returns false");
-    }
-
-    /// Verify that set operation never panics and produces correct results.
+    /// Verify that branchless `set` updates target bits and preserves unrelated bits.
     #[kani::proof]
     fn proof_set_no_panic() {
         let initial: u8 = kani::any();
@@ -757,16 +628,13 @@ mod kani_proofs {
         let mut flags = TestFlags::from_bits_retain(initial);
         let other_flags = TestFlags::from_bits_retain(other);
 
-        // Set should never panic
         flags.set(other_flags, condition);
 
-        // Verify set semantics
+        assert_eq!(flags.bits() & !other, initial & !other);
         if condition {
-            // If condition is true, other bits should be added
-            assert!((flags.bits() & other) == other);
+            assert_eq!(flags.bits() & other, other);
         } else {
-            // If condition is false, other bits should be removed
-            assert!((flags.bits() & other) == 0);
+            assert_eq!(flags.bits() & other, 0);
         }
     }
 
@@ -777,238 +645,628 @@ mod kani_proofs {
     fn proof_roundtrip_conversion() {
         let bits: u8 = kani::any();
 
-        // u8 -> Flags -> u8 should preserve value
         let flags: TestFlags = bits.into();
         let result: u8 = flags.into();
 
         assert_eq!(result, bits);
     }
+}
 
-    /// Verify intersects correctly checks for any common bits.
-    ///
-    /// Property: intersects(other) is true iff (self & other) != 0.
-    #[kani::proof]
-    fn proof_intersects_correctness() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
+#[cfg(test)]
+mod tests {
+    use std::format;
 
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        let intersects_result = flags_a.intersects(flags_b);
-
-        // Verify intersects semantics
-        assert_eq!(intersects_result, (a & b) != 0);
-
-        // Cover edge cases
-        kani::cover!(intersects_result, "intersects returns true");
-        kani::cover!(!intersects_result, "intersects returns false");
+    neobit! {
+        pub struct Permissions: u8 {
+            const READ    = 0b001;
+            const WRITE   = 0b010;
+            const EXECUTE = 0b100;
+        }
     }
 
-    /// Verify is_empty and is_all are correct.
-    #[kani::proof]
-    fn proof_empty_all_correctness() {
-        let bits: u8 = kani::any();
-        let flags = TestFlags::from_bits_retain(bits);
-        let all_flags = TestFlags::all().bits();
+    #[test]
+    fn test_creation() {
+        let flags = Permissions::READ;
+        assert_eq!(flags.bits(), 0b001);
 
-        // is_empty is true iff bits == 0
-        assert_eq!(flags.is_empty(), bits == 0);
+        let flags = Permissions::empty();
+        assert!(flags.is_empty());
 
-        // is_all is true iff bits == all_flags
-        assert_eq!(flags.is_all(), bits == all_flags);
-
-        // is_all_known is true iff (bits & all_flags) == all_flags
-        assert_eq!(flags.is_all_known(), (bits & all_flags) == all_flags);
-
-        // Cover all cases
-        kani::cover!(flags.is_empty(), "is_empty returns true");
-        kani::cover!(flags.is_all(), "is_all returns true");
-        kani::cover!(flags.is_all_known(), "is_all_known returns true");
-        kani::cover!(
-            !flags.is_empty() && !flags.is_all() && !flags.is_all_known(),
-            "neither empty nor all nor all_known"
-        );
+        let all = Permissions::all();
+        assert_eq!(all.bits(), 0b111);
+        assert!(all.contains(Permissions::READ));
+        assert!(all.contains(Permissions::WRITE));
+        assert!(all.contains(Permissions::EXECUTE));
     }
 
-    /// Verify algebraic properties of bitwise operations.
-    ///
-    /// Property: Union is commutative: a | b == b | a
-    /// Property: Intersection is commutative: a & b == b & a
-    /// Property: Symmetric difference is commutative: a ^ b == b ^ a
-    #[kani::proof]
-    fn proof_commutative_properties() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
+    #[test]
+    fn test_from_bits() {
+        let flags = Permissions::from_bits(0b111);
+        assert_eq!(flags.expect("Invalid bits").bits(), 0b111);
 
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
+        let invalid = Permissions::from_bits(0xFF);
+        assert!(invalid.is_none());
+    }
 
-        // Union is commutative
-        assert_eq!(flags_a.union(flags_b).bits(), flags_b.union(flags_a).bits());
+    #[test]
+    fn test_operators() {
+        let rw = Permissions::READ | Permissions::WRITE;
+        assert_eq!(rw.bits(), 0b011);
 
-        // Intersection is commutative
+        let r = rw & Permissions::READ;
+        assert_eq!(r, Permissions::READ);
+
+        let x = Permissions::READ ^ Permissions::READ.union(Permissions::WRITE);
+        assert_eq!(x, Permissions::WRITE);
+
+        let w = Permissions::READ.union(Permissions::WRITE) - Permissions::READ;
+        assert_eq!(w, Permissions::WRITE);
+
+        let not_read = !Permissions::READ;
+        assert_eq!(not_read.bits(), !0b001u8);
+    }
+
+    #[test]
+    fn test_set() {
+        let mut flags = Permissions::empty();
+        flags.set(Permissions::READ, true);
+        assert_eq!(flags.bits(), 0b001);
+        flags.set(Permissions::WRITE, true);
+        assert_eq!(flags.bits(), 0b011);
+        flags.set(Permissions::READ, false);
+        assert_eq!(flags.bits(), 0b010);
+    }
+
+    #[test]
+    fn test_assign_operators() {
+        let mut flags = Permissions::READ;
+
+        flags |= Permissions::WRITE;
+        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
+
+        flags &= Permissions::READ;
+        assert_eq!(flags, Permissions::READ);
+
+        flags ^= Permissions::WRITE;
+        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
+
+        flags -= Permissions::WRITE;
+        assert_eq!(flags, Permissions::READ);
+    }
+
+    #[test]
+    fn test_contains() {
+        let all = Permissions::all();
+        let rw = Permissions::READ.union(Permissions::WRITE);
+
+        assert!(all.contains(Permissions::READ));
+        assert!(all.contains(Permissions::WRITE));
+        assert!(all.contains(Permissions::EXECUTE));
+        assert!(all.contains(rw));
+        assert!(all.contains(Permissions::all()));
+
+        assert!(rw.contains(Permissions::READ));
+        assert!(rw.contains(Permissions::WRITE));
+        assert!(!rw.contains(Permissions::EXECUTE));
+        assert!(!rw.contains(Permissions::all()));
+    }
+
+    #[test]
+    fn test_intersects() {
+        let rw = Permissions::READ.union(Permissions::WRITE);
+        let all = Permissions::all();
+
+        assert!(rw.intersects(Permissions::READ));
+        assert!(rw.intersects(Permissions::WRITE));
+        assert!(!rw.intersects(Permissions::EXECUTE));
+        assert!(rw.intersects(all));
+
+        assert!(all.intersects(Permissions::READ));
+        assert!(all.intersects(Permissions::WRITE));
+        assert!(all.intersects(Permissions::EXECUTE));
+        assert!(all.intersects(rw));
+    }
+
+    #[test]
+    fn test_insert_remove_toggle() {
+        let mut flags = Permissions::READ;
+
+        flags.insert(Permissions::WRITE);
+        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
+
+        flags.remove(Permissions::READ);
+        assert_eq!(flags, Permissions::WRITE);
+
+        flags.toggle(Permissions::READ);
+        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
+
+        flags.toggle(Permissions::READ);
+        assert_eq!(flags, Permissions::WRITE);
+    }
+
+    #[test]
+    fn test_default() {
+        let flags: Permissions = Default::default();
+        assert!(flags.is_empty());
+    }
+
+    #[test]
+    fn test_is_all() {
+        let all = Permissions::all();
+        assert!(all.is_all());
+        assert!(!Permissions::READ.is_all());
+    }
+
+    #[test]
+    fn test_copy_trait() {
+        let a = Permissions::READ | Permissions::WRITE;
+        let b = a;
+        assert_eq!(a, b);
+        assert!(a.contains(Permissions::READ));
+    }
+
+    #[test]
+    #[allow(clippy::clone_on_copy)]
+    fn test_clone_trait() {
+        let a = Permissions::all();
+        let b = a.clone();
+        assert_eq!(a, b);
+        assert!(b.contains(Permissions::READ));
+        assert!(b.contains(Permissions::WRITE));
+        assert!(b.contains(Permissions::EXECUTE));
+    }
+
+    #[test]
+    fn test_eq_and_partial_eq_trait() {
+        let a = Permissions::READ | Permissions::WRITE;
+        let b = Permissions::WRITE | Permissions::READ;
+        let c = Permissions::READ;
+
+        assert_eq!(a, b);
+        assert_eq!(b, a);
+        assert_ne!(a, c);
+        assert_eq!(a, a);
+        assert_eq!(Permissions::empty(), Permissions::empty());
+        assert_eq!(Permissions::all(), Permissions::all());
+
+        let with_unknown_a: Permissions = 0b1011.into();
+        let with_unknown_b: Permissions = 0b1011.into();
+        let known = Permissions::READ | Permissions::WRITE;
+        assert_eq!(with_unknown_a, with_unknown_b);
+        assert_ne!(known, with_unknown_a);
+        assert_ne!(Permissions::all(), Permissions::from(0b1111));
+    }
+
+    #[test]
+    fn test_ord_trait() {
+        let flags = [
+            Permissions::empty(),
+            Permissions::READ,
+            Permissions::WRITE,
+            Permissions::READ | Permissions::WRITE,
+            Permissions::EXECUTE,
+            Permissions::READ | Permissions::EXECUTE,
+            Permissions::WRITE | Permissions::EXECUTE,
+            Permissions::all(),
+        ];
+
+        for w in flags.windows(2) {
+            assert!(w[0] < w[1]);
+            assert!(w[0] <= w[0]);
+            assert!(w[1] >= w[1]);
+        }
+    }
+
+    #[test]
+    fn test_hash_trait() {
+        use std::collections::HashSet;
+
+        let a = Permissions::READ | Permissions::WRITE;
+        let b = Permissions::WRITE | Permissions::READ;
+        let c = Permissions::READ;
+
+        assert_eq!(calc_hash(&a), calc_hash(&b));
+        assert_ne!(calc_hash(&a), calc_hash(&c));
+
+        let mut set = HashSet::new();
+        set.insert(Permissions::READ);
+        set.insert(Permissions::WRITE);
+        set.insert(Permissions::READ | Permissions::WRITE);
+        set.insert(Permissions::EXECUTE);
+
+        assert!(set.contains(&Permissions::READ));
+        assert!(set.contains(&Permissions::WRITE));
+        assert!(set.contains(&(Permissions::READ | Permissions::WRITE)));
+        assert!(set.contains(&Permissions::EXECUTE));
+
+        let size_before = set.len();
+        set.insert(Permissions::READ);
+        assert_eq!(size_before, set.len());
+
+        // Unknown bits participate in Hash equality
+        let unk_a: Permissions = 0b1000_0101.into();
+        let unk_b: Permissions = 0b1000_0101.into();
+        let known = Permissions::READ | Permissions::EXECUTE;
+        assert_eq!(calc_hash(&unk_a), calc_hash(&unk_b));
+        assert_ne!(calc_hash(&unk_a), calc_hash(&known));
+
+        let mut unk_set = HashSet::new();
+        unk_set.insert(Permissions::from(0xFF));
+        unk_set.insert(Permissions::from(0xFF));
+        assert_eq!(unk_set.len(), 1);
+
+        unk_set.insert(Permissions::from(0xFE));
+        assert_eq!(unk_set.len(), 2);
+    }
+
+    fn calc_hash<T: std::hash::Hash>(item: &T) -> u64 {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::Hasher;
+
+        let mut hasher = DefaultHasher::new();
+        item.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    neobit! {
+        pub struct Flags8: u8 {
+            const A = 0b0001;
+            const B = 0b0010;
+            const C = 0b0100;
+            const D = 0b1000;
+        }
+    }
+
+    neobit! {
+        pub struct Flags16: u16 {
+            const A = 0x0001;
+            const B = 0x0100;
+        }
+    }
+
+    neobit! {
+        pub struct EmptyFlags: u16 {}
+    }
+
+    neobit! {
+        pub struct Flags32: u32 {
+            const A = 1 << 0;
+            const B = 1 << 1;
+            const C = 1 << 2;
+            const D = 1 << 3;
+            const AB = Self::A.union(Self::B).bits();
+            const CD = Self::C.union(Self::D).bits();
+        }
+    }
+
+    neobit! {
+        pub struct SingleFlag: u32 {
+            const ONLY = 0x8000_0000;
+        }
+    }
+
+    neobit! {
+        pub struct Flags64: u64 {
+            const A = 0x01;
+            const B = 0x04;
+            const C = 0x10;
+            const D = 0x40;
+            const E = 0x100;
+        }
+    }
+
+    neobit! {
+        pub struct Flags128: u128 {
+            const A = 0x0000_0000_0000_0001;
+            const B = 0x0000_0000_0000_0002;
+            const C = 0x0000_0000_0000_0004;
+            const D = 0x8000_0000_0000_0000;
+        }
+    }
+
+    neobit! {
+        pub struct SignedFlags8: i8 {
+            const A = 0b0001;
+            const B = 0b0010;
+            const C = 0b0100;
+        }
+    }
+
+    neobit! {
+        pub struct SignedFlags32: i32 {
+            const POSITIVE = 0x01;
+            const OPTION_B = 0x02;
+            const NEGATIVE_BIT = 0x8000_0000u32 as i32;
+        }
+    }
+
+    neobit! {
+        pub struct SignedFlags128: i128 {
+            const A = 0x0000_0000_0000_0001;
+            const B = 0x0000_0000_0000_0002;
+            const NEG = -1i128;
+        }
+    }
+
+    macro_rules! test_int_width_roundtrip {
+        ($test_name:ident, $ty:ty, $raw:ty, $sample:expr) => {
+            #[test]
+            fn $test_name() {
+                let val: $raw = $sample;
+                let flags: $ty = val.into();
+                assert_eq!(flags.bits(), val);
+
+                let back: $raw = flags.into();
+                assert_eq!(back, val);
+
+                assert!(<$ty>::all().is_all_known());
+            }
+        };
+    }
+
+    test_int_width_roundtrip!(test_flags8_roundtrip, Flags8, u8, 0xFF);
+    test_int_width_roundtrip!(test_flags16_roundtrip, Flags16, u16, 0xFFFF);
+    test_int_width_roundtrip!(test_flags32_roundtrip, Flags32, u32, 0xFFFF_FFFF);
+    test_int_width_roundtrip!(test_flags64_roundtrip, Flags64, u64, 0xFFFF_FFFF_FFFF_FFFF);
+    test_int_width_roundtrip!(test_flags128_roundtrip, Flags128, u128, u128::MAX);
+    test_int_width_roundtrip!(test_signed_flags8_roundtrip, SignedFlags8, i8, 0x7F);
+    test_int_width_roundtrip!(
+        test_signed_flags32_roundtrip,
+        SignedFlags32,
+        i32,
+        0x7FFF_FFFF
+    );
+    test_int_width_roundtrip!(
+        test_signed_flags128_roundtrip,
+        SignedFlags128,
+        i128,
+        0x7FFF_FFFF_FFFF_FFFF
+    );
+
+    #[test]
+    fn test_flags8_basic_and_operations() {
+        let all = Flags8::all();
+        assert!(all.contains(Flags8::A));
+        assert!(all.contains(Flags8::B));
+        assert!(all.contains(Flags8::C));
+        assert!(all.contains(Flags8::D));
+        assert_eq!(all.bits(), 0b1111);
+
+        let without_b = all.difference(Flags8::B);
+        assert!(without_b.contains(Flags8::A));
+        assert!(without_b.contains(Flags8::C));
+        assert!(!without_b.contains(Flags8::B));
+
+        let a = Flags8::A;
+        assert_eq!(all.intersection(a), a);
+        assert_eq!(all.union(a), all);
+
+        let complement = all.complement();
+        assert!(!complement.contains(Flags8::A));
+        assert!(!complement.contains(Flags8::B));
+        assert!(!complement.contains(Flags8::C));
+        assert!(!complement.contains(Flags8::D));
+        assert_eq!(complement.complement(), all);
+    }
+
+    #[test]
+    fn test_flags8_debug_and_formatting() {
+        assert_eq!(format!("{:?}", Flags8::A), "Flags8(A)");
+        assert_eq!(format!("{:?}", Flags8::A | Flags8::B), "Flags8(A | B)");
+        assert_eq!(format!("{:?}", Flags8::all()), "Flags8(A | B | C | D)");
+        assert_eq!(format!("{:?}", Flags8::empty()), "Flags8(empty)");
         assert_eq!(
-            flags_a.intersection(flags_b).bits(),
-            flags_b.intersection(flags_a).bits()
+            format!("{:?}", Flags8::from(0b1000_0001)),
+            "Flags8(A | 0x80)"
         );
+        assert_eq!(format!("{:?}", Flags8::from(0b1000_0000)), "Flags8(0x80)");
 
-        // Symmetric difference is commutative
+        let ab = Flags8::A | Flags8::B;
+        assert_eq!(format!("{:b}", ab), "11");
+        assert_eq!(format!("{:08b}", ab), "00000011");
+        assert_eq!(format!("{:#010b}", ab), "0b00000011");
+
+        let ad = Flags8::A | Flags8::D;
+        assert_eq!(format!("{:x}", ad), "9");
+        assert_eq!(format!("{:X}", ad), "9");
+        assert_eq!(format!("{:o}", ad), "11");
+
+        let f_all = Flags8::all();
+        assert_eq!(format!("{:x}", f_all), "f");
+        assert_eq!(format!("{:X}", f_all), "F");
+        assert_eq!(format!("{:o}", f_all), "17");
+    }
+
+    #[test]
+    fn test_flags8_unknown_bits_and_truncate() {
+        let all = Flags8::all();
+        let with_unknown = all.union(Flags8::from(0b1000_0000));
+
+        assert!(with_unknown.contains(Flags8::A));
+        assert!(with_unknown.contains(Flags8::B));
+        assert!(with_unknown.contains(Flags8::C));
+        assert!(with_unknown.contains(Flags8::D));
+        assert_eq!(with_unknown.bits(), 0b1000_1111);
+        assert!(!with_unknown.is_all());
+        assert!(with_unknown.is_all_known());
+        assert!(!Flags8::A.is_all_known());
+
+        let truncated = Flags8::from_bits_truncate(0b10111);
+        assert_eq!(truncated.bits(), 0b111);
+        assert!(truncated.contains(Flags8::A));
+        assert!(truncated.contains(Flags8::B));
+        assert!(truncated.contains(Flags8::C));
+        assert!(!truncated.contains(Flags8::D));
+    }
+
+    #[test]
+    fn test_flags16_and_empty_flags() {
+        let flags = Flags16::A | Flags16::B;
+        assert_eq!(flags.bits(), 0x0101);
+        assert_eq!(format!("{:?}", flags), "Flags16(A | B)");
+        assert!(Flags16::from(0xFFFF).is_all_known());
+
+        let empty_all = EmptyFlags::all();
+        assert!(empty_all.is_empty());
+        assert_eq!(empty_all.bits(), 0);
+    }
+
+    #[test]
+    fn test_flags32_const_ops() {
+        const CONST_UNION: Flags32 = Flags32::A.union(Flags32::B);
+        const CONST_INTERSECTION: Flags32 = Flags32::AB.intersection(Flags32::A);
+        const CONST_DIFFERENCE: Flags32 = Flags32::all().difference(Flags32::AB);
+        const CONST_SYMMETRIC_DIFF: Flags32 = Flags32::AB.symmetric_difference(Flags32::CD);
+        const CONST_COMPLEMENT: Flags32 = Flags32::A.complement();
+        const CONST_EMPTY: Flags32 = Flags32::empty();
+        const CONST_FROM_BITS: Flags32 = Flags32::from_bits_retain(0xFF);
+        const IS_EMPTY: bool = Flags32::empty().is_empty();
+        const CONTAINS: bool = Flags32::AB.contains(Flags32::A);
+        const INTERSECTS: bool = Flags32::AB.intersects(Flags32::A);
+        const BITS: u32 = Flags32::AB.bits();
+        const COMPLEX: Flags32 = Flags32::A
+            .union(Flags32::B)
+            .union(Flags32::C)
+            .difference(Flags32::B);
+        const ALL_FLAGS: Flags32 = Flags32::all();
+        const ALL_BITS: u32 = Flags32::all().bits();
+
+        assert_eq!(CONST_UNION, Flags32::AB);
+        assert_eq!(CONST_UNION.bits(), 0b0011);
+        assert_eq!(CONST_INTERSECTION, Flags32::A);
+        assert_eq!(CONST_DIFFERENCE, Flags32::CD);
+        assert_eq!(CONST_SYMMETRIC_DIFF, Flags32::all());
+        assert_eq!(CONST_COMPLEMENT.bits(), !1u32);
+        assert!(CONST_EMPTY.is_empty());
+        assert_eq!(CONST_FROM_BITS.bits(), 0xFF);
+        assert!(IS_EMPTY);
+        assert!(CONTAINS);
+        assert!(INTERSECTS);
+        assert_eq!(BITS, 0b0011);
+
+        assert_eq!(COMPLEX.bits(), 0b0101);
+        assert!(COMPLEX.contains(Flags32::A));
+        assert!(!COMPLEX.contains(Flags32::B));
+        assert!(COMPLEX.contains(Flags32::C));
+
+        assert_eq!(ALL_FLAGS.bits(), 0b1111);
+        assert_eq!(ALL_BITS, 0b1111);
+        assert!(ALL_FLAGS.contains(Flags32::A));
+        assert!(ALL_FLAGS.contains(Flags32::B));
+        assert!(ALL_FLAGS.contains(Flags32::C));
+        assert!(ALL_FLAGS.contains(Flags32::D));
+        assert!(ALL_FLAGS.contains(Flags32::AB.union(Flags32::CD)));
+    }
+
+    #[test]
+    fn test_flags32_debug_and_single_flag() {
+        assert_eq!(format!("{:?}", Flags32::A | Flags32::D), "Flags32(A | D)");
+        assert!(Flags32::from(0xFFFF_FFFF).is_all_known());
+
+        let single = SingleFlag::all();
+        assert!(single.contains(SingleFlag::ONLY));
+        assert_eq!(single.bits(), 0x8000_0000);
+    }
+
+    #[test]
+    fn test_flags64_basic() {
+        let all = Flags64::all();
+        assert!(all.contains(Flags64::A));
+        assert!(all.contains(Flags64::B));
+        assert!(all.contains(Flags64::C));
+        assert!(all.contains(Flags64::D));
+        assert!(all.contains(Flags64::E));
+        assert_eq!(all.bits(), 0x01 | 0x04 | 0x10 | 0x40 | 0x100);
+    }
+
+    #[test]
+    fn test_flags128_basic_high_bit_and_all() {
+        let flags = Flags128::A | Flags128::B;
+        assert!(flags.contains(Flags128::A));
+        assert!(flags.contains(Flags128::B));
+        assert!(!flags.contains(Flags128::C));
+        assert!(!flags.contains(Flags128::D));
+
+        assert_eq!(Flags128::D.bits(), 0x8000_0000_0000_0000);
+        assert_eq!((Flags128::A | Flags128::D).bits(), 0x8000_0000_0000_0001);
+
+        let all = Flags128::all();
+        assert!(all.contains(Flags128::A));
+        assert!(all.contains(Flags128::B));
+        assert!(all.contains(Flags128::C));
+        assert!(all.contains(Flags128::D));
+    }
+
+    #[test]
+    fn test_flags128_debug_and_complement() {
+        let flags = Flags128::A | Flags128::D;
+        assert_eq!(format!("{:?}", flags), "Flags128(A | D)");
+        assert_eq!((!Flags128::A).bits(), !1u128);
+    }
+
+    #[test]
+    fn test_signed_flags8_operations() {
+        let flags = SignedFlags8::A | SignedFlags8::B;
+        assert!(flags.contains(SignedFlags8::A));
+        assert!(flags.contains(SignedFlags8::B));
+        assert!(!flags.contains(SignedFlags8::C));
+
+        assert_eq!((!SignedFlags8::A).bits(), -2);
+        assert_eq!(SignedFlags8::A.complement().bits(), -2);
+
+        let all = SignedFlags8::A | SignedFlags8::B | SignedFlags8::C;
+        let without_a = all.difference(SignedFlags8::A);
+        assert!(!without_a.contains(SignedFlags8::A));
+        assert!(without_a.contains(SignedFlags8::B));
+        assert!(without_a.contains(SignedFlags8::C));
+    }
+
+    #[test]
+    fn test_signed_flags8_negative_and_debug() {
+        let neg: SignedFlags8 = (-1i8).into();
+        assert_eq!(neg.bits(), -1);
+
         assert_eq!(
-            flags_a.symmetric_difference(flags_b).bits(),
-            flags_b.symmetric_difference(flags_a).bits()
+            format!("{:?}", SignedFlags8::A | SignedFlags8::B),
+            "SignedFlags8(A | B)"
         );
-    }
-
-    /// Verify De Morgan's laws hold for complement operations.
-    ///
-    /// Property: !(a | b) == !a & !b
-    /// Property: !(a & b) == !a | !b
-    #[kani::proof]
-    fn proof_de_morgan_laws() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
-
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        // !(a | b) == !a & !b
-        let lhs1 = flags_a.union(flags_b).complement();
-        let rhs1 = flags_a.complement().intersection(flags_b.complement());
-        assert_eq!(lhs1.bits(), rhs1.bits());
-
-        // !(a & b) == !a | !b
-        let lhs2 = flags_a.intersection(flags_b).complement();
-        let rhs2 = flags_a.complement().union(flags_b.complement());
-        assert_eq!(lhs2.bits(), rhs2.bits());
-    }
-
-    /// Verify that insert operation never panics and produces correct results.
-    ///
-    /// Property: After insert(other), self contains all bits from other.
-    #[kani::proof]
-    fn proof_insert_correctness() {
-        let initial: u8 = kani::any();
-        let to_insert: u8 = kani::any();
-
-        let mut flags = TestFlags::from_bits_retain(initial);
-        let insert_flags = TestFlags::from_bits_retain(to_insert);
-
-        flags.insert(insert_flags);
-
-        // After insert, result should be the union
-        assert_eq!(flags.bits(), initial | to_insert);
-
-        // All bits from to_insert should be present
-        assert!((flags.bits() & to_insert) == to_insert);
-    }
-
-    /// Verify that remove operation never panics and produces correct results.
-    ///
-    /// Property: After remove(other), self contains no bits from other.
-    #[kani::proof]
-    fn proof_remove_correctness() {
-        let initial: u8 = kani::any();
-        let to_remove: u8 = kani::any();
-
-        let mut flags = TestFlags::from_bits_retain(initial);
-        let remove_flags = TestFlags::from_bits_retain(to_remove);
-
-        flags.remove(remove_flags);
-
-        // After remove, result should be the difference
-        assert_eq!(flags.bits(), initial & !to_remove);
-
-        // No bits from to_remove should be present
-        assert!((flags.bits() & to_remove) == 0);
-    }
-
-    /// Verify that toggle operation never panics and produces correct results.
-    ///
-    /// Property: toggle(other) flips all bits in other.
-    /// Property: Toggling twice restores the original value.
-    #[kani::proof]
-    fn proof_toggle_correctness() {
-        let initial: u8 = kani::any();
-        let to_toggle: u8 = kani::any();
-
-        let mut flags = TestFlags::from_bits_retain(initial);
-        let toggle_flags = TestFlags::from_bits_retain(to_toggle);
-
-        // First toggle
-        flags.toggle(toggle_flags);
-        assert_eq!(flags.bits(), initial ^ to_toggle);
-
-        // Second toggle should restore original
-        flags.toggle(toggle_flags);
-        assert_eq!(flags.bits(), initial);
-    }
-
-    /// Verify that bitwise operator overloads match their method equivalents.
-    ///
-    /// Property: Operators should behave identically to their method counterparts.
-    #[kani::proof]
-    fn proof_operator_overloads() {
-        let a: u8 = kani::any();
-        let b: u8 = kani::any();
-
-        let flags_a = TestFlags::from_bits_retain(a);
-        let flags_b = TestFlags::from_bits_retain(b);
-
-        // BitOr (|) should match union
-        assert_eq!((flags_a | flags_b).bits(), flags_a.union(flags_b).bits());
-
-        // BitAnd (&) should match intersection
         assert_eq!(
-            (flags_a & flags_b).bits(),
-            flags_a.intersection(flags_b).bits()
+            format!("{:?}", SignedFlags8::from(0x71)),
+            "SignedFlags8(A | 0x70)"
         );
-
-        // BitXor (^) should match symmetric_difference
-        assert_eq!(
-            (flags_a ^ flags_b).bits(),
-            flags_a.symmetric_difference(flags_b).bits()
-        );
-
-        // Sub (-) should match difference
-        assert_eq!(
-            (flags_a - flags_b).bits(),
-            flags_a.difference(flags_b).bits()
-        );
-
-        // Not (!) should match complement
-        assert_eq!((!flags_a).bits(), flags_a.complement().bits());
     }
 
-    /// Verify that assignment operators work correctly.
-    ///
-    /// Property: Assignment operators should modify in place correctly.
-    #[kani::proof]
-    fn proof_assignment_operators() {
-        let initial: u8 = kani::any();
-        let other: u8 = kani::any();
+    #[test]
+    fn test_signed_flags32_all_and_c_ffi() {
+        let all = SignedFlags32::all();
+        assert!(all.contains(SignedFlags32::POSITIVE));
+        assert!(all.contains(SignedFlags32::OPTION_B));
+        assert!(all.contains(SignedFlags32::NEGATIVE_BIT));
+        assert_eq!(all.bits(), 0x8000_0003u32 as i32);
 
-        let initial_flags = TestFlags::from_bits_retain(initial);
-        let other_flags = TestFlags::from_bits_retain(other);
+        fn simulate_c_call(flags: i32) -> i32 {
+            flags
+        }
 
-        // BitOrAssign (|=)
-        let mut flags = initial_flags;
-        flags |= other_flags;
-        assert_eq!(flags.bits(), initial | other);
+        let c_flags = SignedFlags32::POSITIVE | SignedFlags32::OPTION_B;
+        assert_eq!(simulate_c_call(c_flags.into()), 0x03);
+    }
 
-        // BitAndAssign (&=)
-        let mut flags = initial_flags;
-        flags &= other_flags;
-        assert_eq!(flags.bits(), initial & other);
+    #[test]
+    fn test_signed_flags128_all() {
+        let flags = SignedFlags128::A | SignedFlags128::B;
+        assert!(flags.contains(SignedFlags128::A));
+        assert!(flags.contains(SignedFlags128::B));
 
-        // BitXorAssign (^=)
-        let mut flags = initial_flags;
-        flags ^= other_flags;
-        assert_eq!(flags.bits(), initial ^ other);
+        assert_eq!(SignedFlags128::NEG.bits(), -1i128);
+        assert_eq!(SignedFlags128::from(-1i128).bits(), -1i128);
 
-        // SubAssign (-=)
-        let mut flags = initial_flags;
-        flags -= other_flags;
-        assert_eq!(flags.bits(), initial & !other);
+        let neg_or_a = SignedFlags128::A | SignedFlags128::NEG;
+        assert_eq!(
+            format!("{:?}", neg_or_a),
+            "SignedFlags128(A | B | 0xfffffffffffffffffffffffffffffffc)"
+        );
+
+        assert_eq!((!SignedFlags128::A).bits(), -2i128);
     }
 }

@@ -23,10 +23,7 @@ const DEBUG_MODE: Features = Features::LOGGING
 
 const PRODUCTION_MODE: Features = Features::LOGGING.union(Features::METRICS);
 
-const DEVELOPMENT_MODE: Features = Features::LOGGING
-    .union(Features::DEBUGGING)
-    .union(Features::VALIDATION)
-    .union(Features::TRACING);
+const DEVELOPMENT_MODE: Features = DEBUG_MODE.union(Features::TRACING);
 
 const PERFORMANCE_PROFILING: Features = Features::METRICS
     .union(Features::PROFILING)
@@ -57,6 +54,9 @@ const HW_DMA_MODE: RegisterFlags = RegisterFlags::ENABLE
     .union(RegisterFlags::IRQ);
 
 impl Features {
+    // Associated composite constants (cleaner syntax for common profiles)
+    pub const OBSERVABILITY: Self = Self::LOGGING.union(Self::METRICS).union(Self::TRACING);
+
     /// Check if this is a production-safe configuration
     pub const fn is_production_safe(self) -> bool {
         // Production should not have debugging or profiling
@@ -65,11 +65,7 @@ impl Features {
 
     /// Check if observability is enabled
     pub const fn has_observability(self) -> bool {
-        self.intersects(
-            Features::LOGGING
-                .union(Features::METRICS)
-                .union(Features::TRACING),
-        )
+        self.intersects(Self::OBSERVABILITY)
     }
 }
 

@@ -67,28 +67,20 @@ neobit! {
     }
 }
 
-fn print_type_info<T>() {
+fn print_type_info<T>(label: &str) {
+    println!("{}:", label);
     println!("  Size: {} bytes", std::mem::size_of::<T>());
-    println!("  Alignment: {} bytes", std::mem::align_of::<T>());
+    println!("  Alignment: {} bytes\n", std::mem::align_of::<T>());
 }
 
 fn main() {
     println!("=== Size Comparison ===\n");
 
-    println!("SmallFlags (u8):");
-    print_type_info::<SmallFlags>();
-
-    println!("\nCompactFlags (u16):");
-    print_type_info::<CompactFlags>();
-
-    println!("\nMediumFlags (u32):");
-    print_type_info::<MediumFlags>();
-
-    println!("\nLargeFlags (u64):");
-    print_type_info::<LargeFlags>();
-
-    println!("\nHugeFlags (u128):");
-    print_type_info::<HugeFlags>();
+    print_type_info::<SmallFlags>("SmallFlags (u8)");
+    print_type_info::<CompactFlags>("CompactFlags (u16)");
+    print_type_info::<MediumFlags>("MediumFlags (u32)");
+    print_type_info::<LargeFlags>("LargeFlags (u64)");
+    print_type_info::<HugeFlags>("HugeFlags (u128)");
 
     println!("\n=== u8 Flags (8 bits) ===\n");
     let small = SmallFlags::A | SmallFlags::C | SmallFlags::H;
@@ -146,26 +138,15 @@ fn main() {
     println!("\n=== Memory Efficiency ===\n");
 
     // Use the smallest type that fits your needs
-    println!(
-        "For <=8 flags:   use u8  ({} bytes)",
-        std::mem::size_of::<u8>()
-    );
-    println!(
-        "For <=16 flags:  use u16 ({} bytes)",
-        std::mem::size_of::<u16>()
-    );
-    println!(
-        "For <=32 flags:  use u32 ({} bytes)",
-        std::mem::size_of::<u32>()
-    );
-    println!(
-        "For <=64 flags:  use u64 ({} bytes)",
-        std::mem::size_of::<u64>()
-    );
-    println!(
-        "For <=128 flags: use u128 ({} bytes)",
-        std::mem::size_of::<u128>()
-    );
+    for (range, ty, bytes) in [
+        ("<=8", "u8 ", std::mem::size_of::<u8>()),
+        ("<=16", "u16", std::mem::size_of::<u16>()),
+        ("<=32", "u32", std::mem::size_of::<u32>()),
+        ("<=64", "u64", std::mem::size_of::<u64>()),
+        ("<=128", "u128", std::mem::size_of::<u128>()),
+    ] {
+        println!("For {:<5} flags: use {:<4} ({} bytes)", range, ty, bytes);
+    }
 
     println!("\n=== Type Conversion ===\n");
 

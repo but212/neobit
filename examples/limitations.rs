@@ -27,7 +27,7 @@ impl Flags {
 
     // Complex expressions in impl block
     pub const ALL_EXCEPT_A: Self = Self::all().difference(Self::A);
-    pub const MIDDLE_BITS: Self = Self::all().intersection(Self::BC);
+    pub const MIDDLE_BITS: Self = Self::BC;
 
     // Additional constants for demonstration
     pub const READ: Self = Self::A; // Rename for clarity

@@ -28,9 +28,9 @@ fn main() {
     let a_xor_b = Flags::A ^ Flags::B;
     println!("A ^ B = {:?}", a_xor_b);
 
-    // Complement (!)
+    // Complement (!) - pure bitwise inversion (preserves all bits, unlike bitflags masking)
     let not_a = !Flags::A;
-    println!("!A = {:?}", not_a);
+    println!("!A = {:?} ({:08b})", not_a, not_a.bits());
 
     // Difference (-)
     let all_minus_a = Flags::all() - Flags::A;
