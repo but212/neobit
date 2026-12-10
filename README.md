@@ -199,28 +199,11 @@ println!("{:?}", Flags::from(0x80));              // Flags(0x80)
 
 ## Examples
 
-Check out the `examples/` directory for comprehensive demonstrations:
-
-### Getting Started
-
-- `quick_start.rs` - Basic usage with file permissions
-
-### Core Features
+Check out the `examples/` directory for runnable demonstrations:
 
 - `validation.rs` - Input validation and integer conversion patterns
-- `operators_and_methods.rs` - All available operations and `complement()` behavior
-- `const_operations.rs` - Using flags and composite constants in const contexts
-- `integer_types.rs` - All supported integer types (u8-u128, i8-i128)
-
-### Advanced Usage
-
-- `limitations.rs` - Macro limitations and workarounds
-
-### Real-World Scenarios
-
 - `c_ffi.rs` - C FFI integration and hardware register example
 - `hardware_register.rs` - Hardware register manipulation
-- `network_protocol.rs` - Network protocol flags
 
 Run them with:
 
