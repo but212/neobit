@@ -2,16 +2,10 @@
 
 [![Crates.io](https://img.shields.io/crates/v/neobit)](https://crates.io/crates/neobit)
 [![Docs](https://docs.rs/neobit/badge.svg)](https://docs.rs/neobit)
-[![Verification](https://github.com/but212/neobit/actions/workflows/verification.yml/badge.svg)](https://github.com/but212/neobit/actions/workflows/verification.yml)
+[![CI](https://github.com/but212/neobit/actions/workflows/ci.yml/badge.svg)](https://github.com/but212/neobit/actions/workflows/ci.yml)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/but212/neobit)
 
-A zero-dependency, bitflags macro for systems programming. Designed for `no_std` environments.
-
-## Why neobit?
-
-Bit operations are simple. The library should be too.
-
-neobit provides union, intersection, difference, complement, and membership testing. Nothing more, nothing less.
+A zero-dependency, `no_std` bitflags macro for systems programming providing union, intersection, difference, complement, and membership testing.
 
 ## Quick Start
 
@@ -49,20 +43,16 @@ fn main() {
 
 ## Features
 
-- **Zero dependencies** - Pure Rust, nothing else
-- **`no_std` compatible** - Works in embedded environments
-- **All integer types** - `u8`-`u128` and `i8`-`i128`
-- **Readable debug output** - `Flags(READ | WRITE)` instead of `Flags { bits: 3 }`
-- **`const fn` operations** - Use in const contexts
-- **Pure bitwise complement** - `!flags` inverts all bits, not just known flags
+- **Zero dependencies** — pure Rust
+- **`no_std` compatible**
+- **All integer types** — `u8`–`u128` and `i8`–`i128`
+- **Readable `Debug` output** — `Flags(READ | WRITE)` instead of `Flags { bits: 3 }`
+- **`const fn` operations**
+- **Pure bitwise complement** — `!flags` inverts all bits, not just known flags
 
 ## Use Cases
 
-- Hardware register manipulation
-- Network protocol flags  
-- System call flags (C FFI)
-- Embedded systems (`no_std`)
-- Security-sensitive projects requiring easy code audit
+Hardware registers, network protocol flags, C FFI syscall flags, embedded (`no_std`), and auditable security-sensitive code.
 
 ## Core Model & Invariants
 
@@ -199,17 +189,11 @@ println!("{:?}", Flags::from(0x80));              // Flags(0x80)
 
 ## Examples
 
-Check out the `examples/` directory for runnable demonstrations:
+Runnable demonstrations in `examples/` (`cargo run --example <example_name>`):
 
-- `validation.rs` - Input validation and integer conversion patterns
-- `c_ffi.rs` - C FFI integration and hardware register example
-- `hardware_register.rs` - Hardware register manipulation
-
-Run them with:
-
-```bash
-cargo run --example <example_name>
-```
+- `validation.rs` — input validation and integer conversion
+- `c_ffi.rs` — C FFI integration and hardware registers
+- `hardware_register.rs` — hardware register manipulation
 
 ## Minimum Rust Version
 

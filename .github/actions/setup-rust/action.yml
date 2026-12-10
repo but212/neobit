@@ -1,0 +1,31 @@
+name: Setup Rust
+description: Checkout repository with least privilege, install Rust toolchain, and configure cargo cache.
+
+inputs:
+  toolchain:
+    description: Rust toolchain to install
+    required: false
+    default: stable
+  components:
+    description: Comma-separated list of additional components
+    required: false
+    default: ""
+  cache:
+    description: Whether to enable Swatinem/rust-cache
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: ${{ inputs.toolchain }}
+        components: ${{ inputs.components }}
+
+    - if: inputs.cache == 'true'
+      uses: Swatinem/rust-cache@v2
