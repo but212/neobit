@@ -786,7 +786,7 @@ mod tests {
 
     #[test]
     fn test_default() {
-        let flags: Permissions = Default::default();
+        let flags = Permissions::default();
         assert!(flags.is_empty());
     }
 
@@ -976,7 +976,7 @@ mod tests {
         pub struct SignedFlags32: i32 {
             const POSITIVE = 0x01;
             const OPTION_B = 0x02;
-            const NEGATIVE_BIT = 0x8000_0000u32 as i32;
+            const NEGATIVE_BIT = i32::MIN;
         }
     }
 
@@ -1238,15 +1238,15 @@ mod tests {
 
     #[test]
     fn test_signed_flags32_all_and_c_ffi() {
+        fn simulate_c_call(flags: i32) -> i32 {
+            flags
+        }
+
         let all = SignedFlags32::all();
         assert!(all.contains(SignedFlags32::POSITIVE));
         assert!(all.contains(SignedFlags32::OPTION_B));
         assert!(all.contains(SignedFlags32::NEGATIVE_BIT));
-        assert_eq!(all.bits(), 0x8000_0003u32 as i32);
-
-        fn simulate_c_call(flags: i32) -> i32 {
-            flags
-        }
+        assert_eq!(all.bits(), i32::MIN | 0x03);
 
         let c_flags = SignedFlags32::POSITIVE | SignedFlags32::OPTION_B;
         assert_eq!(simulate_c_call(c_flags.into()), 0x03);

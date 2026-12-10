@@ -110,7 +110,7 @@ fn main() {
 
     apply_register(
         "SPI1_CR1",
-        spi_master.bits() as u32,
+        u32::from(spi_master.bits()),
         "SPI Config",
         &spi_master,
     );
@@ -119,7 +119,7 @@ fn main() {
     let spi_mode3 = spi_master | SpiControl::CPOL | SpiControl::CPHA;
     apply_register(
         "SPI1_CR1",
-        spi_mode3.bits() as u32,
+        u32::from(spi_mode3.bits()),
         "SPI Mode 3",
         &spi_mode3,
     );
@@ -166,7 +166,7 @@ fn main() {
 
     apply_register(
         "SPI1_CR1",
-        new_spi.bits() as u32,
+        u32::from(new_spi.bits()),
         "Modified SPI (new baud rate)",
         &new_spi,
     );

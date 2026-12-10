@@ -23,7 +23,7 @@ fn test_macro_hygiene() {
 
     // Test Debug output to ensure it still works
     let debug_str = format!("{:?}", f);
-    assert!(debug_str.contains("A"));
+    assert!(debug_str.contains('A'));
     assert!(debug_str.contains("__FLAGS"));
     assert!(debug_str.contains("__NEOBIT_INTERNAL_FLAGS_REGISTRY"));
 }

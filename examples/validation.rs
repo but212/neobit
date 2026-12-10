@@ -31,7 +31,7 @@ fn parse_access_strict(bits: u8) -> Result<AccessControl, String> {
 }
 
 /// Parse access control, preserving unknown bits
-fn parse_access_lenient(bits: u8) -> AccessControl {
+const fn parse_access_lenient(bits: u8) -> AccessControl {
     AccessControl::from_bits_retain(bits)
 }
 
