@@ -1,7 +1,6 @@
-//! C FFI example demonstrating signed integer bitflags without libc.
-//!
-//! This example shows how neobit can be used with C-compatible types
-//! for compatibility with C libraries.
+//! C FFI example demonstrating C-compatible types, `extern "C"` functions, and bit preservation.
+
+#![allow(unused_unsafe)] // We use unsafe to demonstrate real FFI patterns
 
 use neobit::neobit;
 
@@ -34,7 +33,8 @@ mod mode_constants {
 }
 
 neobit! {
-    /// File open flags compatible with C.
+    /// File open flags compatible with C (`i32`).
+    #[repr(transparent)]
     pub struct OpenFlags: CInt {
         const RDONLY   = O_RDONLY;
         const WRONLY   = O_WRONLY;
@@ -48,6 +48,7 @@ neobit! {
 #[cfg(unix)]
 neobit! {
     /// File permission flags compatible with C (Unix only).
+    #[repr(transparent)]
     pub struct FileMode: ModeT {
         const RUSR = mode_constants::S_IRUSR;
         const WUSR = mode_constants::S_IWUSR;
@@ -61,37 +62,74 @@ neobit! {
     }
 }
 
-fn main() {
-    // Building flags for open() syscall
-    let flags = OpenFlags::WRONLY | OpenFlags::CREAT | OpenFlags::TRUNC;
+neobit! {
+    /// Hardware register flags (matches C definition)
+    #[repr(transparent)]
+    pub struct RegisterFlags: u32 {
+        const READY    = 0x01;
+        const ERROR    = 0x02;
+        const BUSY     = 0x04;
+        const DATA_RDY = 0x08;
+    }
+}
 
-    println!("Open flags: {:?}", flags);
-    println!("Raw flags: {:#x}", flags.bits());
+// Mock C functions for demonstration
+#[no_mangle]
+pub extern "C" fn read_register() -> u32 {
+    RegisterFlags::READY.bits() | RegisterFlags::DATA_RDY.bits()
+}
+
+#[no_mangle]
+pub extern "C" fn write_register(value: u32) {
+    println!("Wrote register value: {:#010x}", value);
+}
+
+fn read_status() -> RegisterFlags {
+    let raw = unsafe { read_register() };
+    RegisterFlags::from_bits_retain(raw) // Preserves ALL bits including unknown ones
+}
+
+fn set_ready_flag() {
+    let updated = read_status() | RegisterFlags::READY;
+    unsafe { write_register(updated.bits()) };
+}
+
+fn clear_error_flag() {
+    let updated = read_status() - RegisterFlags::ERROR;
+    unsafe { write_register(updated.bits()) };
+}
+
+fn main() {
+    // 1. Signed CInt open() flags
+    let mut flags = OpenFlags::WRONLY | OpenFlags::CREAT | OpenFlags::TRUNC;
+    println!("Open flags: {:?} ({:#x})", flags, flags.bits());
+    println!("Contains CREAT? {}", flags.contains(OpenFlags::CREAT));
+
+    flags.insert(OpenFlags::APPEND);
+    flags.remove(OpenFlags::TRUNC);
+    println!("Modified open flags: {:?}", flags);
 
     #[cfg(unix)]
     {
         let mode = FileMode::RUSR | FileMode::WUSR | FileMode::RGRP | FileMode::ROTH;
-        println!("File mode: {:?}", mode);
-        println!("Raw mode: {:#o}", mode.bits());
-
-        // Checking mode
-        println!("Mode contains WUSR? {}", mode.contains(FileMode::WUSR));
+        println!("File mode: {:?} ({:#o})", mode, mode.bits());
+        println!("Contains WUSR? {}", mode.contains(FileMode::WUSR));
     }
 
-    #[cfg(not(unix))]
-    {
-        println!("File mode operations are only available on Unix platforms");
-    }
+    // 2. extern "C" register access & unknown bit preservation
+    let status = read_status();
+    println!("\nRegister status: {:?} ({:#010x})", status, status.bits());
 
-    // Checking flags
+    set_ready_flag();
+    clear_error_flag();
+
+    let raw_with_unknown = 0x1234;
+    let retained = RegisterFlags::from_bits_retain(raw_with_unknown);
     println!(
-        "\nFlags contain CREAT? {}",
-        flags.contains(OpenFlags::CREAT)
+        "Retained unknown bits: {:?} (unknown={:#010x})",
+        retained,
+        (retained - RegisterFlags::all()).bits()
     );
 
-    // Modifying flags
-    let mut flags = flags;
-    flags.insert(OpenFlags::APPEND);
-    flags.remove(OpenFlags::TRUNC);
-    println!("Modified flags: {:?}", flags);
+    println!("\nAll examples passed!");
 }

@@ -2,16 +2,10 @@
 
 [![Crates.io](https://img.shields.io/crates/v/neobit)](https://crates.io/crates/neobit)
 [![Docs](https://docs.rs/neobit/badge.svg)](https://docs.rs/neobit)
-[![Verification](https://github.com/but212/neobit/actions/workflows/verification.yml/badge.svg)](https://github.com/but212/neobit/actions/workflows/verification.yml)
+[![CI](https://github.com/but212/neobit/actions/workflows/ci.yml/badge.svg)](https://github.com/but212/neobit/actions/workflows/ci.yml)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/but212/neobit)
 
-A zero-dependency, bitflags macro for systems programming. Designed for `no_std` environments.
-
-## Why neobit?
-
-Bit operations are simple. The library should be too.
-
-neobit provides union, intersection, difference, complement, and membership testing. Nothing more, nothing less.
+A zero-dependency, `no_std` bitflags macro for systems programming providing union, intersection, difference, complement, and membership testing.
 
 ## Quick Start
 
@@ -49,146 +43,24 @@ fn main() {
 
 ## Features
 
-- **Zero dependencies** - Pure Rust, nothing else
-- **`no_std` compatible** - Works in embedded environments
-- **All integer types** - `u8`-`u128` and `i8`-`i128`
-- **Readable debug output** - `Flags(READ | WRITE)` instead of `Flags { bits: 3 }`
-- **`const fn` operations** - Use in const contexts
-- **Pure bitwise complement** - `!flags` inverts all bits, not just known flags
+- **Zero dependencies** — pure Rust
+- **`no_std` compatible**
+- **All integer types** — `u8`–`u128` and `i8`–`i128`
+- **Readable `Debug` output** — `Flags(READ | WRITE)` instead of `Flags { bits: 3 }`
+- **`const fn` operations**
+- **Pure bitwise complement** — `!flags` inverts all bits, not just known flags
 
 ## Use Cases
 
-- Hardware register manipulation
-- Network protocol flags  
-- System call flags (C FFI)
-- Embedded systems (`no_std`)
-- Security-sensitive projects requiring easy code audit
+Hardware registers, network protocol flags, C FFI syscall flags, embedded (`no_std`), and auditable security-sensitive code.
 
-## Limitations
+## Core Model & Invariants
 
-### Flag Value Expressions in Macro
+`neobit!` generates a wrapper struct around an underlying integer `T` (`u8`–`u128`, `i8`–`i128`; add `#[repr(transparent)]` for C FFI). Every operation follows three rules:
 
-Flag value expressions in `neobit!` must evaluate to the raw integer type of the struct.
-
-- Expressions returning a `Self` type (such as `Self::A.union(Self::B)`) must call `.bits()` to convert back to an integer:
-
-```rust
-neobit! {
-    pub struct Flags: u8 {
-        const A = 0b001;     // Single bit
-        const B = 0b010;     // Single bit
-        const AB = Self::A.union(Self::B).bits();  // Composite constant - requires .bits()
-    }
-}
-```
-
-- Multi-bit field values and bitwise expressions (e.g. `const BR_16 = 0b011 << 3;`) are fully allowed as long as they evaluate to integer values. Note that `Debug` decomposes values into single-bit flag names, so multi-bit constants are represented as combinations of overlapping single-bit flags.
-
-- Alternatively, composite constants can be defined in an `impl` block for cleaner syntax:
-
-```rust
-impl Flags {
-    pub const AB: Self = Self::A.union(Self::B);  // Cleaner approach
-}
-```
-
-## API Overview
-
-### Construction
-
-```rust
-// Using From trait (recommended for hardware/FFI)
-let flags_into: Flags = 0x1234.into();  // Preserves all bits
-let flags_from = Flags::from(0x1234);   // Same as above
-
-// Other construction methods
-Flags::empty()                     // No flags set
-Flags::all()                       // All defined flags
-Flags::from_bits(bits)             // Validated, returns Option<Self>
-Flags::from_bits_truncate(bits)    // Truncate unknown bits
-Flags::from_bits_retain(bits)      // Keep all bits (same as From)
-```
-
-### Operations
-
-```rust
-flags.contains(other)       // All bits in other are in flags
-flags.intersects(other)     // Any bits in other are in flags
-flags.is_empty()            // No bits set
-flags.is_all()              // All bits exactly match all defined flags
-flags.is_all_known()        // All defined flags are set (ignores unknown bits)
-flags.bits()                // Raw bit value
-```
-
-### Mutation
-
-```rust
-flags.insert(other)         // Add flags
-flags.remove(other)         // Remove flags
-flags.toggle(other)         // Flip flags
-flags.set(other, condition) // Set or remove based on bool
-```
-
-### Operators
-
-| Operator | Meaning | const fn equivalent |
-| ---------- | --------- | --------------------- |
-| `\|` | Union | `union()` |
-| `&` | Intersection | `intersection()` |
-| `^` | Symmetric difference | `symmetric_difference()` |
-| `!` | Complement | `complement()` |
-| `-` | Difference | `difference()` |
-
-All operators have `*Assign` variants (`|=`, `&=`, etc.).
-
-### Const Context
-
-```rust
-const MASK: Flags = Flags::A.union(Flags::B);
-const ALL: Flags = Flags::all();
-```
-
-### Type Conversion
-
-neobit implements `From<T>` trait for seamless conversion (unlike bitflags which only provides `TryFrom`):
-
-```rust
-// From integer to flags (preserves all bits)
-let flags: Flags = 0xFF.into();     // Recommended, equivalent to `Flags::from(0xFF)`
-// From flags to integer
-let bits1: u8 = flags.into();
-let bits2 = u8::from(flags);
-let bits3 = flags.bits();            // Also works
-```
-
-> **Note**: `From` trait uses `from_bits_retain` internally, preserving all bits including unknown ones. This is intentional for hardware/FFI use cases.
-
-## Complement Behavior
-
-neobit and bitflags implement `complement()` differently:
-
-```rust
-neobit! {
-    pub struct Flags: u8 {
-        const A = 0b01;
-        const B = 0b10;
-    }
-}
-
-let flags = Flags::A;  // 0b00000001
-
-// neobit: Pure bitwise NOT
-let comp = !flags;     // 0b11111110
-
-// bitflags: Masked to known flags
-// !flags             -> 0b00000010
-```
-
-neobit preserves all bit information, which is essential for hardware registers and protocol handling.
-
-## Handling Unknown Bits
-
-neobit is designed to work in both "Clean" (validated) and "Raw" (hardware/FFI) environments. The API provides different ways to check flag states depending on whether unknown bits are present.
+1. **All bits are preserved**: `From<T>` (and `from_bits_retain`) and all bitwise operations retain every bit, including unknown bits from hardware registers or C FFI.
+2. **Pure bitwise algebra**: `!` (`complement()`) inverts all bits of `T` (two's complement on signed types). To invert or clear within defined flags only, use `Self::all() - x` (`difference()`).
+3. **Explicit boundary filtering**: Validation (`from_bits`), truncation (`from_bits_truncate`), and exact-match checks (`is_all`) are explicit operations against `Self::all()`.
 
 ```rust
 neobit! {
@@ -198,38 +70,83 @@ neobit! {
     }
 }
 
-// A value from the "Raw" world (e.g., hardware register)
-// Definition A and B are set, but there are also unknown bits (0b1111_0000)
-let flags = Flags::from_bits_retain(0b1111_0011);
+// Raw hardware/FFI value with unknown upper bits (0b1111_0000)
+let raw: Flags = 0b1111_0011.into();
+assert!(!raw.is_all());              // Exact match with all() -> false
+assert!(raw.is_all_known());         // Equivalent to raw.contains(Flags::all()) -> true
 
-// is_all() requires an exact match with all defined bits
-assert!(!flags.is_all()); 
-
-// is_all_known() only checks if defined flags are set, ignoring others
-assert!(flags.is_all_known()); 
-
-// .contains() also works regardless of unknown bits
-assert!(flags.contains(Flags::A | Flags::B));
+// Pure bitwise NOT vs defined-flag complement
+let comp = !Flags::A;                // 0b1111_1110 (all bits of T inverted; on i8: -2)
+let masked = Flags::all() - Flags::A; // 0b0000_0010 (safe across unsigned & signed)
 ```
 
-## Signed Types
+## Macro Syntax Rules
 
-Signed integers are supported for C FFI compatibility, but be careful with `!` (complement):
+Flag expressions inside `neobit!` must evaluate to the raw integer type `T`. Multi-bit values and integer bitwise expressions (e.g. `0b011 << 3`) work directly; expressions returning `Self` need `.bits()`, or can be placed in an `impl` block:
 
 ```rust
 neobit! {
-    pub struct SignedFlags: i8 {
-        const A = 0b0001;
+    pub struct Flags: u8 {
+        const A  = 0b001;
+        const B  = 0b010;
+        const AB = Self::A.union(Self::B).bits();
     }
 }
 
-let complement = !SignedFlags::A;
-// i8: !0b0001 = -2 (two's complement)
-// u8: !0b0001 = 254
+impl Flags {
+    pub const AB_ALT: Self = Self::A.union(Self::B);
+}
+```
 
-// Prefer difference() for removing flags:
-let all = SignedFlags::all();
-let without_a = all.difference(SignedFlags::A);
+## API Overview
+
+### Construction & Conversion
+
+```rust
+// Zero-cost raw conversion (preserves all bits; identical to from_bits_retain)
+let flags: Flags = 0x1234.into();
+let flags = Flags::from(0x1234);
+let bits: u16 = flags.into();        // Also flags.bits() in const contexts
+
+// Boundary-checked & constant constructors
+Flags::empty()                       // 0
+Flags::all()                         // Bitwise OR of all defined flags
+Flags::from_bits(bits)               // Some(f) iff (bits & !all) == 0
+Flags::from_bits_truncate(bits)      // Flags::from(bits) & Flags::all()
+Flags::from_bits_retain(bits)        // const fn equivalent of Flags::from(bits)
+```
+
+### Queries & Mutation
+
+```rust
+flags.contains(other)                // (flags & other) == other
+flags.intersects(other)              // !(flags & other).is_empty()
+flags.is_empty()                     // flags == Flags::empty()
+flags.is_all()                       // flags == Flags::all()
+flags.is_all_known()                 // flags.contains(Flags::all())
+flags.bits()                         // Raw underlying integer
+
+flags.insert(other)                  // *flags |= other
+flags.remove(other)                  // *flags &= !other
+flags.toggle(other)                  // *flags ^= other
+flags.set(other, condition)          // insert if condition else remove
+```
+
+### Operators & `const fn` Equivalents
+
+All operators have `*Assign` variants (`|=`, `&=`, etc.) and `const fn` counterparts (since Rust operator traits are not `const`):
+
+| Operator | Meaning | `const fn` equivalent |
+| ---------- | --------- | --------------------- |
+| `\|` | Union | `union()` |
+| `&` | Intersection | `intersection()` |
+| `^` | Symmetric difference | `symmetric_difference()` |
+| `!` | Pure bitwise complement | `complement()` |
+| `-` | Difference (`a & !b`) | `difference()` |
+
+```rust
+const MASK: Flags = Flags::A.union(Flags::B);
+const ALL: Flags = Flags::all();
 ```
 
 ## C FFI Example
@@ -237,81 +154,46 @@ let without_a = all.difference(SignedFlags::A);
 ```rust
 use neobit::neobit;
 
-// Define flags matching a C header
 neobit! {
     #[repr(transparent)]
     pub struct RegisterFlags: u32 {
-        const READY   = 0x01;
-        const ERROR   = 0x02;
-        const BUSY    = 0x04;
+        const READY    = 0x01;
+        const ERROR    = 0x02;
+        const BUSY     = 0x04;
         const DATA_RDY = 0x08;
     }
 }
 
-// Safe Rust wrapper around C functions
 fn read_status() -> RegisterFlags {
-    let raw = read_register();
-    raw.into()  // From trait preserves all bits!
+    read_register().into()
 }
 
 fn set_ready_flag() {
-    let current = read_status();
-    let updated = current | RegisterFlags::READY;
+    let updated = read_status() | RegisterFlags::READY;
     write_register(updated.bits());
 }
-
-// See examples/c_ffi_simple.rs for a complete runnable example
+// See examples/c_ffi.rs for a complete runnable example
 ```
 
 ## Debug Output
 
-Single-bit flags are shown by name. Debug decomposes values using single-bit flag names, so multi-bit constants are displayed as combinations of overlapping single-bit flag names (e.g., `SpiControl(BR_4 | BR_8)`):
+`Debug` decomposes values into single-bit flag names (multi-bit constants display as overlapping single-bit names, e.g. `SpiControl(BR_4 | BR_8)`), falling back to hex for unknown bits:
 
 ```rust
 println!("{:?}", Flags::READ);                    // Flags(READ)
 println!("{:?}", Flags::READ | Flags::WRITE);     // Flags(READ | WRITE)
-println!("{:?}", Flags::all());                    // Flags(READ | WRITE | EXECUTE)
-println!("{:?}", Flags::empty());                  // Flags(empty)
+println!("{:?}", Flags::all());                   // Flags(READ | WRITE | EXECUTE)
+println!("{:?}", Flags::empty());                 // Flags(empty)
 println!("{:?}", Flags::from(0x80));              // Flags(0x80)
 ```
 
 ## Examples
 
-Check out the `examples/` directory for comprehensive demonstrations:
+Runnable demonstrations in `examples/` (`cargo run --example <example_name>`):
 
-### Getting Started
-
-- `quick_start.rs` - Basic usage with file permissions
-- `permissions.rs` - File permission flags example
-- `all_method.rs` - Using the built-in `all()` method
-
-### Core Features
-
-- `bit_validation.rs` - Safe vs unchecked bit operations
-- `validation.rs` - Input validation patterns
-- `operators_and_methods.rs` - All available operations
-- `type_conversion.rs` - Converting between integers and flags
-- `const_operations.rs` - Using flags in const contexts
-- `integer_types.rs` - All supported integer types (u8-u128, i8-i128)
-
-### Advanced Usage
-
-- `composite_flags.rs` - Defining composite flag constants
-- `complement_difference.rs` - How neobit differs from bitflags
-- `limitations.rs` - Macro limitations and workarounds
-
-### Real-World Scenarios
-
-- `c_ffi.rs` - Complete C FFI integration example
-- `c_ffi_simple.rs` - Simple C FFI and hardware register example
-- `hardware_register.rs` - Hardware register manipulation
-- `network_protocol.rs` - Network protocol flags
-
-Run them with:
-
-```bash
-cargo run --example <example_name>
-```
+- `validation.rs` — input validation and integer conversion
+- `c_ffi.rs` — C FFI integration and hardware registers
+- `hardware_register.rs` — hardware register manipulation
 
 ## Minimum Rust Version
 

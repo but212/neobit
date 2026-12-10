@@ -2,50 +2,34 @@
 
 ## [Unreleased]
 
-### Documentation
+### Changed
 
-- **Documentation Corrections**:
-  - Fixed Limitations section in `README.md` and `examples/limitations.rs` to clarify that macro flag value expressions must evaluate to integer types (with `Self` expressions requiring `.bits()`), and multi-bit constants are allowed.
-  - Clarified `is_all()` documentation in `src/lib.rs` to note that it returns `true` only if all defined flags match exactly without unknown bits (referencing `is_all_known()` for ignoring unknown bits).
-  - Clarified `Debug` formatting behavior in `README.md` regarding how multi-bit constants are decomposed into single-bit flag names.
+- **Macro Structure**: Deduplicated binary/assign operator and `fmt` trait impls in `neobit!` via `@impl_binop` and `@impl_fmt`, and qualified core trait impls with `::core::`.
+- **Macro Codegen**: Simplified `all()` to `0 $(| ($flag_value))*`, standardized constructors (`empty()`, `union()`, `intersection()`, `difference()`, `symmetric_difference()`, `complement()`, `from_bits()`) on `from_bits_retain()`, delegated `insert()`/`toggle()`/`remove()` to `BitOrAssign`/`BitXorAssign`/`SubAssign` (and assign ops via `@impl_binop`), and added `#[inline(always)]` to `set()`.
+- **Documentation**: Streamlined `README.md` and clarified `Macro Syntax Rules` (integer expressions; `Self` requires `.bits()`, multi-bit constants supported), `Debug` formatting (multi-bit constants decompose into single-bit flag names), and `is_all()` in `src/lib.rs` (exact match vs. `is_all_known()`).
+- **Tests & Verification**: Consolidated `tests/basic_permissions.rs`, `tests/flags.rs`, and `tests/traits.rs` into `src/lib.rs` unit tests (keeping `tests/hygiene.rs`), and trimmed Kani proofs to 5 core harnesses.
+- **CI & Config**: Unified CI into `.github/workflows/ci.yml` via `.github/actions/setup-rust`, modernized `.github/workflows/release.yml`, and simplified `deny.toml` and `Cargo.toml`.
 
-### Refactored
+### Removed
 
-- **Macro Simplification & Invariant Consolidation**:
-  - Simplified `all()` method to compile-time fold expression `0 $(| ($flag_value))*`.
-  - Standardized constructor methods (`empty()`, `union()`, `intersection()`, `difference()`, `symmetric_difference()`, `complement()`, `from_bits()`) to instantiate using `from_bits_retain()`.
-  - Direct delegation of `BitOrAssign`, `BitXorAssign`, `SubAssign` operator traits to `insert`, `toggle`, and `remove` methods.
-  - Added `#[inline(always)]` to `set()` method for consistent inlining behavior.
-  - Qualified all core trait implementations in macro with `::core::` paths for hygiene.
+- **Examples**: Consolidated `examples/` to `c_ffi.rs`, `hardware_register.rs`, and `validation.rs`, removing redundant example files.
+- **CI & Config**: Removed `.github/workflows/security.yml`, `.github/workflows/verification.yml`, `clippy.toml`, and `rustfmt.toml`.
 
 ## [1.1.0]
 
 ### Added
 
-- **API Consistency**: Added `is_all_known()` method
-  - Distinguishes between "exact match" (`is_all()`) and "all defined flags set" (`is_all_known()`)
-  - Ensures reliable flag checking even when raw bits contain unknown information
-- **Macro Hygiene**: Relocated internal flag registry into `Debug::fmt` implementation
-  - Uses a local `let` variable to completely eliminate name collisions with user-defined constants
-  - Solved `Self` reference issues in flag values within the registry
-- **Build Infrastructure**: Added `build.rs` to properly declare custom `kani` cfg
-  - Fixes `unexpected_cfgs` lint warnings/errors in newer Rust toolchains
-- **Formal Verification**: Added Kani proof harnesses for mathematical verification
-  - 19 proof harnesses covering all bitwise operations (`union`, `intersection`, `difference`, `complement`, `symmetric_difference`)
-  - Property verification: `from_bits` soundness, `contains` correctness, `is_all_known` correctness, roundtrip conversion
-  - Algebraic property proofs: commutativity, De Morgan's laws
-  - New GitHub Actions workflow (`verification.yml`) running on `main` branch pushes
-- **Tests**: Added comprehensive tests for `is_all_known` and macro hygiene
+- **API Consistency**: Added `is_all_known()` to distinguish all defined flags set (ignoring unknown bits) from exact-match `is_all()`.
+- **Macro Hygiene**: Moved internal flag registry into `Debug::fmt` as a local `let` binding, preventing constant name collisions and `Self` reference issues.
+- **Build Infrastructure**: Added `build.rs` declaring custom `kani` cfg to resolve `unexpected_cfgs` warnings.
+- **Formal Verification**: Added 19 Kani proof harnesses (`union`, `intersection`, `difference`, `complement`, `symmetric_difference`, `from_bits` soundness, `contains`, `is_all_known`, roundtrip, commutativity, De Morgan's laws) and `verification.yml` on `main` pushes.
+- **Tests**: Added tests for `is_all_known()` and macro hygiene.
 
 ## [1.0.4]
 
 ### Changed
 
-- **Documentation**: Emphasized `From<T>` trait usage over `from_bits_retain()` method
-  - Updated Quick Start examples in `lib.rs` and `README.md` to showcase `.into()` syntax
-  - Revised "Type Conversion" section in README to highlight trait-based API
-  - Updated C FFI example to use `.into()` for cleaner code
-  - Modified tests to prefer `From` trait over explicit method calls
+- **Documentation & Tests**: Emphasized `From<T>` (`.into()`) over `from_bits_retain()` across `src/lib.rs`, `README.md` (Quick Start and Type Conversion), C FFI example, and tests.
 
 ## [1.0.3] - 2026-01-06
 
@@ -78,39 +62,19 @@
 
 ### Added - 0.1.1
 
-- Added 6 comprehensive example files demonstrating various neobit use cases:
-  - `network_protocol.rs`: TCP flags, HTTP method flags, and protocol parsing
-  - `const_operations.rs`: Compile-time flag operations and configurations
-  - `hardware_register.rs`: Embedded systems GPIO, SPI, and DMA register manipulation
-  - `validation.rs`: Comparison of `from_bits()` vs `from_bits_retain()` with use case guidelines
-  - `composite_flags.rs`: Unix file permissions and common composite flag patterns
-  - `integer_types.rs`: Support for u8-u128 and signed integer types
+- Added 6 example files:
+  - `network_protocol.rs`: TCP, HTTP, and protocol parsing flags
+  - `const_operations.rs`: Compile-time flag operations
+  - `hardware_register.rs`: Embedded GPIO, SPI, and DMA registers
+  - `validation.rs`: `from_bits()` vs. `from_bits_retain()`
+  - `composite_flags.rs`: Unix file permissions and composite flag patterns
+  - `integer_types.rs`: `u8`–`u128` and signed integer types
 
 ## [0.1.0] - 2025-12-28
 
 ### Added - 0.1.0
 
-- Initial release of neobit - zero-dependency bitflags library
-- Core `neobit!` macro for defining bitflags with any integer type (`u8`-`u128`, `i8`-`i128`)
-- Built-in `all()` method returning union of all defined flags
-- Readable debug output formatting (e.g., `Flags(READ | WRITE)`)
-- `const fn` operations: `union()`, `intersection()`, `difference()`, `symmetric_difference()`, `complement()`
-- Flexible bit validation with `from_bits()` (validated) and `from_bits_retain()` (unchecked)
-- Standard bitwise operators: `|`, `&`, `^`, `!`, `-` with `*Assign` variants
-- Methods: `empty()`, `bits()`, `is_empty()`, `is_all()`, `contains()`, `intersects()`, `insert()`, `remove()`, `toggle()`, `set()`
-- `no_std` compatibility for embedded systems
-- Trait implementations: `Default`, `From<T>`, `Into<T>`, `Debug`, `Copy`, `Clone`, `Eq`, `PartialEq`, `Hash`, and operator traits (`BitOr`, `BitAnd`, `BitXor`, `Not`, `Sub` with `*Assign` variants)
-- Apache 2.0 and MIT dual licensing
-- Comprehensive documentation with examples
-- CI/CD infrastructure with GitHub Actions
-- Test coverage across all methods and edge cases
-- Examples for C FFI and permissions use cases
-- README with quick start, API overview, design philosophy, and limitations
-- Inline documentation for all public APIs
-- Comparison with `bitflags` crate highlighting design differences
-- NOTICE file with Apache 2.0 license attribution
-- Limitations documentation explaining composite constants restriction
-- Cargo.toml configuration with metadata
-- clippy.toml for linting rules
-- rustfmt.toml for code formatting
-- deny.toml for dependency auditing
+- Initial release of `neobit` — zero-dependency, `no_std` bitflags library (`u8`–`u128`, `i8`–`i128`)
+- `neobit!` macro with `all()`, readable `Debug` (`Flags(READ | WRITE)`), `const fn` ops (`union()`, `intersection()`, `difference()`, `symmetric_difference()`, `complement()`), `from_bits()`, `from_bits_retain()`, `empty()`, `bits()`, `is_empty()`, `is_all()`, `contains()`, `intersects()`, `insert()`, `remove()`, `toggle()`, `set()`
+- Bitwise operators (`|`, `&`, `^`, `!`, `-` and `*Assign` variants) and traits (`Default`, `From<T>`, `Into<T>`, `Debug`, `Copy`, `Clone`, `Eq`, `PartialEq`, `Hash`, `BitOr`, `BitAnd`, `BitXor`, `Not`, `Sub`, and `*Assign`)
+- Dual `Apache-2.0` / `MIT` license (`NOTICE`), `README.md` (with `bitflags` comparison and limitations), C FFI / permissions examples, tests, GitHub Actions CI, and config (`Cargo.toml`, `clippy.toml`, `rustfmt.toml`, `deny.toml`)

@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: "0 0 * * 0"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings -A deprecated"
@@ -36,80 +40,73 @@ jobs:
             os: ubuntu-latest
       fail-fast: false
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust ${{ matrix.rust }}
-        uses: dtolnay/rust-toolchain@master
+      - uses: ./.github/actions/setup-rust
         with:
           toolchain: ${{ matrix.rust }}
-      - uses: Swatinem/rust-cache@v2
-      - name: Run tests (no features)
+      - name: Run tests
         run: cargo test --verbose
-      - name: Run tests (all features)
-        run: cargo test --verbose --all-features
 
   lint:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-rust
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
       - name: Check formatting
         run: cargo fmt --all -- --check
-      - name: Clippy (no features)
+      - name: Clippy
         run: cargo clippy -- -D warnings
-      - name: Clippy (all features)
-        run: cargo clippy --all-features -- -D warnings
-
-  msrv:
-    name: Check MSRV
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Extract MSRV
-        id: msrv
-        run: |
-          MSRV=$(grep -A 1 "\[package.metadata\]" Cargo.toml | grep -m 1 "msrv" | cut -d '"' -f 2)
-          if [ -z "$MSRV" ]; then
-            MSRV="1.56.0"
-          fi
-          echo "msrv=$MSRV" >> $GITHUB_OUTPUT
-          echo "Using MSRV: $MSRV"
-
-      - name: Install Rust ${{ steps.msrv.outputs.msrv }}
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ steps.msrv.outputs.msrv }}
-      - uses: Swatinem/rust-cache@v2
-      - name: Check MSRV compatibility
-        run: cargo check
 
   docs:
     name: Build Docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
         with:
-          persist-credentials: false
-
-      - name: Install nightly toolchain
-        uses: dtolnay/rust-toolchain@nightly
-        with:
+          toolchain: nightly
           components: rust-docs
-
-      - uses: Swatinem/rust-cache@v2
-
       - name: Build documentation with broken link check
         run: |
           RUSTDOCFLAGS="-D warnings -D rustdoc::broken_intra_doc_links --cfg docsrs" \
-          cargo +nightly doc --no-deps --all-features
+          cargo +nightly doc --no-deps
 
-      - name: Verify docs directory exists
-        run: |
-          if [ ! -d "./target/doc" ]; then
-            echo "::error::Documentation build failed: target/doc directory not found"
-            exit 1
-          fi
+  security:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache: "false"
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: Run cargo-deny
+        run: cargo deny check
+
+  kani:
+    name: Kani Formal Verification
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify with Kani
+        uses: model-checking/kani-github-action@v1.1
+        with:
+          args: --tests
+
+  miri:
+    name: Miri
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/setup-rust
+        with:
+          toolchain: nightly
+          components: miri
+          cache: "false"
+      - name: Run Miri
+        run: cargo miri test

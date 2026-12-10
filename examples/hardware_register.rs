@@ -7,10 +7,10 @@ use neobit::neobit;
 neobit! {
     /// GPIO pin configuration register (example STM32-like)
     pub struct GpioConfig: u32 {
-        const MODE_INPUT   = 0b00 << 0;   // Bits 0-1: Mode
-        const MODE_OUTPUT  = 0b01 << 0;
-        const MODE_ALT_FN  = 0b10 << 0;
-        const MODE_ANALOG  = 0b11 << 0;
+        const MODE_INPUT   = 0b00;        // Bits 0-1: Mode
+        const MODE_OUTPUT  = 0b01;
+        const MODE_ALT_FN  = 0b10;
+        const MODE_ANALOG  = 0b11;
 
         const PULL_NONE    = 0b00 << 2;   // Bits 2-3: Pull-up/down
         const PULL_UP      = 0b01 << 2;
@@ -66,6 +66,11 @@ neobit! {
     }
 }
 
+impl SpiControl {
+    /// 3-bit baud rate field mask (bits 3..=5)
+    const BR_MASK: Self = Self::from_bits_retain(0b111 << 3);
+}
+
 /// Simulate writing to a hardware register
 fn write_register(name: &str, value: u32) {
     println!(
@@ -74,25 +79,25 @@ fn write_register(name: &str, value: u32) {
     );
 }
 
+fn apply_register(name: &str, value: u32, label: &str, config: &dyn std::fmt::Debug) {
+    write_register(name, value);
+    println!("{}: {:?}\n", label, config);
+}
+
 fn main() {
     println!("=== GPIO Configuration ===\n");
 
     // Configure GPIO as output with pull-up, high speed (push-pull is default, no flag needed)
     let gpio_output = GpioConfig::MODE_OUTPUT | GpioConfig::PULL_UP | GpioConfig::SPEED_HIGH;
-
-    write_register("GPIOA_MODER", gpio_output.bits());
-    println!("Config: {:?}\n", gpio_output);
+    apply_register("GPIOA_MODER", gpio_output.bits(), "Config", &gpio_output);
 
     // Configure GPIO as input with pull-down
     let gpio_input = GpioConfig::MODE_INPUT | GpioConfig::PULL_DOWN;
-
-    write_register("GPIOB_MODER", gpio_input.bits());
-    println!("Config: {:?}\n", gpio_input);
+    apply_register("GPIOB_MODER", gpio_input.bits(), "Config", &gpio_input);
 
     // Analog input (ADC)
     let gpio_analog = GpioConfig::MODE_ANALOG | GpioConfig::PULL_NONE;
-    write_register("GPIOC_MODER", gpio_analog.bits());
-    println!("Config: {:?}\n", gpio_analog);
+    apply_register("GPIOC_MODER", gpio_analog.bits(), "Config", &gpio_analog);
 
     println!("\n=== SPI Configuration ===\n");
 
@@ -103,13 +108,21 @@ fn main() {
         | SpiControl::SSI
         | SpiControl::BR_8;
 
-    write_register("SPI1_CR1", spi_master.bits() as u32);
-    println!("SPI Config: {:?}\n", spi_master);
+    apply_register(
+        "SPI1_CR1",
+        spi_master.bits() as u32,
+        "SPI Config",
+        &spi_master,
+    );
 
     // SPI Mode 3 (CPOL=1, CPHA=1)
     let spi_mode3 = spi_master | SpiControl::CPOL | SpiControl::CPHA;
-    write_register("SPI1_CR1", spi_mode3.bits() as u32);
-    println!("SPI Mode 3: {:?}\n", spi_mode3);
+    apply_register(
+        "SPI1_CR1",
+        spi_mode3.bits() as u32,
+        "SPI Mode 3",
+        &spi_mode3,
+    );
 
     // Check specific configuration
     println!("Is master mode? {}", spi_mode3.contains(SpiControl::MASTER));
@@ -128,14 +141,17 @@ fn main() {
         | DmaControl::TCIE
         | DmaControl::TEIE;
 
-    write_register("DMA1_CCR1", dma_config.bits());
-    println!("DMA Config: {:?}\n", dma_config);
+    apply_register("DMA1_CCR1", dma_config.bits(), "DMA Config", &dma_config);
 
     // Modify configuration: disable interrupts
     let mut dma_no_int = dma_config;
     dma_no_int.remove(DmaControl::TCIE | DmaControl::TEIE | DmaControl::HTIE);
-    write_register("DMA1_CCR1", dma_no_int.bits());
-    println!("DMA without interrupts: {:?}\n", dma_no_int);
+    apply_register(
+        "DMA1_CCR1",
+        dma_no_int.bits(),
+        "DMA without interrupts",
+        &dma_no_int,
+    );
 
     println!("\n=== Safe Register Read-Modify-Write ===\n");
 
@@ -143,14 +159,17 @@ fn main() {
     let current_spi = SpiControl::from_bits_retain(0x0305); // Simulated register value
     println!("Current SPI register: {:?}", current_spi);
 
-    // Modify only specific bits (change baud rate) using a mask
+    // Modify only specific bits (change baud rate) using the field mask
     let mut new_spi = current_spi;
-    // Clear all baud rate bits first (BR_2 is 0b000, so we need to clear the field)
-    new_spi.remove(SpiControl::BR_4 | SpiControl::BR_8 | SpiControl::BR_16);
+    new_spi.remove(SpiControl::BR_MASK);
     new_spi.insert(SpiControl::BR_16);
 
-    println!("Modified SPI (new baud rate): {:?}", new_spi);
-    write_register("SPI1_CR1", new_spi.bits() as u32);
+    apply_register(
+        "SPI1_CR1",
+        new_spi.bits() as u32,
+        "Modified SPI (new baud rate)",
+        &new_spi,
+    );
 
     println!("\n=== Unknown Bits Handling ===\n");
 
@@ -161,11 +180,10 @@ fn main() {
     let preserved = GpioConfig::from_bits_retain(raw_register);
     println!("Preserved all bits: {:#010x}", preserved.bits());
 
-    // from_bits validates (returns None for unknown bits)
-    match GpioConfig::from_bits(raw_register) {
-        Some(config) => println!("Valid config: {:?}", config),
-        None => {
-            println!("Register contains unknown/reserved bits - preserved with from_bits_retain")
-        }
+    // Check unknown bits via set difference against all()
+    if (preserved - GpioConfig::all()).is_empty() {
+        println!("Valid config: {:?}", preserved);
+    } else {
+        println!("Register contains unknown/reserved bits - preserved with from_bits_retain");
     }
 }

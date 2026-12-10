@@ -9,7 +9,3 @@ keywords = ["bitflags", "flags", "bits", "no-std", "lightweight"]
 categories = ["no-std", "data-structures"]
 repository = "https://github.com/but212/neobit"
 documentation = "https://docs.rs/neobit"
-readme = "README.md"
-
-[features]
-default = []

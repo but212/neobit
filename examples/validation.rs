@@ -39,37 +39,30 @@ fn parse_access_lenient(bits: u8) -> AccessControl {
 fn handle_api_response(status_bits: u16) {
     println!("\n=== API Response: {:#06x} ===", status_bits);
 
-    // Validate the response
-    match StatusFlags::from_bits(status_bits) {
-        Some(status) => {
-            println!("[OK] Valid status: {:?}", status);
+    // Single-pass decomposition: retain all bits, then separate unknown bits via difference
+    let status = StatusFlags::from_bits_retain(status_bits);
+    let unknown = status - StatusFlags::all();
 
-            if status.contains(StatusFlags::ERROR) {
-                println!("  [WARN] Response contains ERROR flag");
-            }
-            if status.contains(StatusFlags::WARNING) {
-                println!("  [WARN] Response contains WARNING flag");
-            }
-            if status.contains(StatusFlags::SUCCESS) {
-                println!("  [OK] Operation successful");
-            }
-            if status.contains(StatusFlags::CACHED) {
-                println!("  [INFO] Response from cache");
-            }
+    if unknown.is_empty() {
+        println!("[OK] Valid status: {:?}", status);
+
+        if status.contains(StatusFlags::ERROR) {
+            println!("  [WARN] Response contains ERROR flag");
         }
-        None => {
-            println!("[ERR] Invalid status - contains unknown flags");
-
-            // Still process it by retaining unknown bits
-            let status = StatusFlags::from_bits_retain(status_bits);
-            println!("  Retained flags: {:?}", status);
-            println!("  Raw bits: {:#018b}", status_bits);
-
-            // Find which flags we recognize
-            let known = StatusFlags::all();
-            let unknown_bits = status_bits & !known.bits();
-            println!("  Unknown bits: {:#018b}", unknown_bits);
+        if status.contains(StatusFlags::WARNING) {
+            println!("  [WARN] Response contains WARNING flag");
         }
+        if status.contains(StatusFlags::SUCCESS) {
+            println!("  [OK] Operation successful");
+        }
+        if status.contains(StatusFlags::CACHED) {
+            println!("  [INFO] Response from cache");
+        }
+    } else {
+        println!("[ERR] Invalid status - contains unknown flags");
+        println!("  Retained flags: {:?}", status);
+        println!("  Raw bits: {:#018b}", status_bits);
+        println!("  Unknown bits: {:#018b}", unknown.bits());
     }
 }
 
@@ -112,7 +105,7 @@ fn main() {
     println!("All bits: {:#08b}", all.bits());
 
     // Check what's in the parsed perms that's not in all
-    let extra_bits = perms.bits() & !all.bits();
+    let extra_bits = (perms - all).bits();
     if extra_bits != 0 {
         println!("\nExtra (unknown) bits: {:#08b}", extra_bits);
     }
