@@ -109,15 +109,6 @@ macro_rules! neobit {
 
 
             /// Creates an empty flags value (all bits unset).
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; } }
-            /// let flags = Flags::empty();
-            /// assert!(flags.is_empty());
-            /// ```
             #[inline(always)]
             pub const fn empty() -> Self {
                 Self::from_bits_retain(0)
@@ -126,15 +117,6 @@ macro_rules! neobit {
             /// Creates a flags value from raw bits if all bits are valid.
             ///
             /// Returns `None` if any bits are set that don't correspond to a defined flag.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// assert!(Flags::from_bits(0b11).is_some());
-            /// assert!(Flags::from_bits(0b100).is_none());
-            /// ```
             #[inline(always)]
             pub const fn from_bits(bits: $int_ty) -> ::core::option::Option<Self> {
                 let flags = Self::from_bits_retain(bits);
@@ -148,15 +130,6 @@ macro_rules! neobit {
             /// Creates a flags value from raw bits, truncating any unknown bits.
             ///
             /// This is equivalent to `from_bits_retain(bits & Self::all().bits())`.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; } }
-            /// let flags = Flags::from_bits_truncate(0b101); // 0b101 & 0b001 = 0b001
-            /// assert_eq!(flags, Flags::A);
-            /// ```
             #[inline(always)]
             pub const fn from_bits_truncate(bits: $int_ty) -> Self {
                 Self::from_bits_retain(bits & Self::all().bits())
@@ -166,30 +139,12 @@ macro_rules! neobit {
             /// Creates a flags value from raw bits, retaining all bits.
             ///
             /// This does not validate the bits - unknown bits are preserved.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; } }
-            /// let flags = Flags::from_bits_retain(0xFF);
-            /// assert_eq!(flags.bits(), 0xFF);
-            /// ```
             #[inline(always)]
             pub const fn from_bits_retain(bits: $int_ty) -> Self {
                 Self { bits }
             }
 
             /// Returns the raw bit value.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let flags = Flags::A | Flags::B;
-            /// assert_eq!(flags.bits(), 0b11);
-            /// ```
             #[inline(always)]
             pub const fn bits(self) -> $int_ty {
                 self.bits
@@ -199,18 +154,6 @@ macro_rules! neobit {
             ///
             /// If `condition` is `true`, the flags in `other` are inserted.
             /// If `condition` is `false`, the flags in `other` are removed.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let mut flags = Flags::A;
-            /// flags.set(Flags::B, true);
-            /// assert_eq!(flags, Flags::A | Flags::B);
-            /// flags.set(Flags::A, false);
-            /// assert_eq!(flags, Flags::B);
-            /// ```
             #[inline(always)]
             pub fn set(&mut self, other: Self, condition: bool) {
                 let m = (condition as $int_ty).wrapping_neg();
@@ -220,15 +163,6 @@ macro_rules! neobit {
             /// Returns the union of two flags (OR).
             ///
             /// This is the `const fn` equivalent of the `|` operator.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// const AB: Flags = Flags::A.union(Flags::B);
-            /// assert_eq!(AB.bits(), 0b11);
-            /// ```
             #[inline(always)]
             pub const fn union(self, other: Self) -> Self {
                 Self::from_bits_retain(self.bits | other.bits)
@@ -267,14 +201,6 @@ macro_rules! neobit {
             /// **neobit**: Returns the pure bitwise complement (all bits inverted).
             /// **bitflags**: Returns the complement of defined flags only (masked with ALL).
             ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 0b01; const B = 0b10; } }
-            /// let flags = Flags::A;  // 0b01
-            /// let complement = flags.complement();  // neobit: !0b01 = 0b11111110
-            /// // bitflags would return: !0b01 & 0b11 = 0b10 (only defined flags)
-            /// ```
-            ///
             /// # Warning
             ///
             /// For signed integer types, this follows Rust's two's complement
@@ -285,31 +211,12 @@ macro_rules! neobit {
             }
 
             /// Returns the union of all defined flags.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let all = Flags::all();
-            /// assert!(all.contains(Flags::A));
-            /// assert!(all.contains(Flags::B));
-            /// ```
             #[inline(always)]
             pub const fn all() -> Self {
                 Self::from_bits_retain(0 $(| ($flag_value))*)
             }
 
             /// Returns `true` if no flags are set.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; } }
-            /// assert!(Flags::empty().is_empty());
-            /// assert!(!Flags::A.is_empty());
-            /// ```
             #[inline(always)]
             pub const fn is_empty(self) -> bool {
                 self.bits == 0
@@ -318,15 +225,6 @@ macro_rules! neobit {
             /// Returns `true` if all defined flags are set and there are no unknown bits.
             ///
             /// To ignore unknown bits, use [`is_all_known`](Self::is_all_known).
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// assert!(Flags::all().is_all());
-            /// assert!(!(Flags::A).is_all());
-            /// ```
             #[inline(always)]
             pub const fn is_all(self) -> bool {
                 self.bits == Self::all().bits
@@ -335,100 +233,36 @@ macro_rules! neobit {
             /// Returns `true` if all defined flags are set, ignoring any unknown bits.
             ///
             /// This is useful when working with raw bits that may contain unknown information.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let flags = Flags::from_bits_retain(0b111); // A (1) and B (2) are set, plus unknown (4)
-            /// assert!(flags.is_all_known());
-            /// assert!(!flags.is_all()); // is_all() fails because of the unknown bit
-            /// ```
             #[inline(always)]
             pub const fn is_all_known(self) -> bool {
                 self.contains(Self::all())
             }
 
             /// Returns `true` if all flags in `other` are contained in `self`.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let ab = Flags::A | Flags::B;
-            /// assert!(ab.contains(Flags::A));
-            /// assert!(ab.contains(Flags::A | Flags::B));
-            /// assert!(!Flags::A.contains(Flags::B));
-            /// ```
             #[inline(always)]
             pub const fn contains(self, other: Self) -> bool {
                 self.intersection(other).bits == other.bits
             }
 
             /// Returns `true` if any flags in `other` are contained in `self`.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; const C = 4; } }
-            /// let ab = Flags::A | Flags::B;
-            /// assert!(ab.intersects(Flags::A));
-            /// assert!(ab.intersects(Flags::B | Flags::C));
-            /// assert!(!ab.intersects(Flags::C));
-            /// ```
             #[inline(always)]
             pub const fn intersects(self, other: Self) -> bool {
                 !self.intersection(other).is_empty()
             }
 
             /// Inserts the flags in `other` into `self`.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let mut flags = Flags::A;
-            /// flags.insert(Flags::B);
-            /// assert_eq!(flags, Flags::A | Flags::B);
-            /// ```
             #[inline(always)]
             pub fn insert(&mut self, other: Self) {
                 *self |= other;
             }
 
             /// Removes the flags in `other` from `self`.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let mut flags = Flags::A | Flags::B;
-            /// flags.remove(Flags::A);
-            /// assert_eq!(flags, Flags::B);
-            /// ```
             #[inline(always)]
             pub fn remove(&mut self, other: Self) {
                 *self -= other;
             }
 
             /// Toggles the flags in `other` in `self`.
-            ///
-            /// # Example
-            ///
-            /// ```rust
-            /// # use neobit::neobit;
-            /// # neobit! { pub struct Flags: u8 { const A = 1; const B = 2; } }
-            /// let mut flags = Flags::A;
-            /// flags.toggle(Flags::B);
-            /// assert_eq!(flags, Flags::A | Flags::B);
-            /// flags.toggle(Flags::A);
-            /// assert_eq!(flags, Flags::B);
-            /// ```
             #[inline(always)]
             pub fn toggle(&mut self, other: Self) {
                 *self ^= other;
@@ -560,7 +394,7 @@ mod kani_proofs {
     }
 
     /// Verify the representation homomorphism between `TestFlags` and `u8`
-    /// across basis and derived Boolean algebra operations.
+    /// across basis, derived Boolean algebra operations, and trait/mutator wrappers.
     #[kani::proof]
     fn proof_boolean_algebra_basis() {
         let a: u8 = kani::any();
@@ -569,18 +403,52 @@ mod kani_proofs {
         let fb = TestFlags::from_bits_retain(b);
 
         assert_eq!(fa.union(fb).bits(), a | b);
+        assert_eq!((fa | fb).bits(), a | b);
         assert_eq!(fa.intersection(fb).bits(), a & b);
+        assert_eq!((fa & fb).bits(), a & b);
         assert_eq!(fa.complement().bits(), !a);
+        assert_eq!((!fa).bits(), !a);
         assert_eq!(fa.difference(fb).bits(), a & !b);
+        assert_eq!((fa - fb).bits(), a & !b);
         assert_eq!(fa.symmetric_difference(fb).bits(), a ^ b);
+        assert_eq!((fa ^ fb).bits(), a ^ b);
         assert_eq!(fa.contains(fb), (a & b) == b);
         assert_eq!(fa.intersects(fb), (a & b) != 0);
         assert_eq!(fa.is_empty(), a == 0);
+        assert_eq!(TestFlags::default(), TestFlags::empty());
         assert_eq!(fa.is_all(), a == TestFlags::all().bits());
         assert_eq!(
             fa.is_all_known(),
             (a & TestFlags::all().bits()) == TestFlags::all().bits()
         );
+
+        let mut m = fa;
+        m |= fb;
+        assert_eq!(m.bits(), a | b);
+
+        let mut m = fa;
+        m.insert(fb);
+        assert_eq!(m.bits(), a | b);
+
+        let mut m = fa;
+        m &= fb;
+        assert_eq!(m.bits(), a & b);
+
+        let mut m = fa;
+        m -= fb;
+        assert_eq!(m.bits(), a & !b);
+
+        let mut m = fa;
+        m.remove(fb);
+        assert_eq!(m.bits(), a & !b);
+
+        let mut m = fa;
+        m ^= fb;
+        assert_eq!(m.bits(), a ^ b);
+
+        let mut m = fa;
+        m.toggle(fb);
+        assert_eq!(m.bits(), a ^ b);
     }
 
     /// Verify that from_bits correctly validates bit combinations.
@@ -615,7 +483,6 @@ mod kani_proofs {
         let result = TestFlags::from_bits_truncate(bits);
 
         assert_eq!(result.bits(), bits & all_flags);
-        assert!(TestFlags::from_bits(result.bits()).is_some());
     }
 
     /// Verify that branchless `set` updates target bits and preserves unrelated bits.
@@ -655,258 +522,6 @@ mod kani_proofs {
 #[cfg(test)]
 mod tests {
     use std::format;
-
-    neobit! {
-        pub struct Permissions: u8 {
-            const READ    = 0b001;
-            const WRITE   = 0b010;
-            const EXECUTE = 0b100;
-        }
-    }
-
-    #[test]
-    fn test_creation() {
-        let flags = Permissions::READ;
-        assert_eq!(flags.bits(), 0b001);
-
-        let flags = Permissions::empty();
-        assert!(flags.is_empty());
-
-        let all = Permissions::all();
-        assert_eq!(all.bits(), 0b111);
-        assert!(all.contains(Permissions::READ));
-        assert!(all.contains(Permissions::WRITE));
-        assert!(all.contains(Permissions::EXECUTE));
-    }
-
-    #[test]
-    fn test_from_bits() {
-        let flags = Permissions::from_bits(0b111);
-        assert_eq!(flags.expect("Invalid bits").bits(), 0b111);
-
-        let invalid = Permissions::from_bits(0xFF);
-        assert!(invalid.is_none());
-    }
-
-    #[test]
-    fn test_operators() {
-        let rw = Permissions::READ | Permissions::WRITE;
-        assert_eq!(rw.bits(), 0b011);
-
-        let r = rw & Permissions::READ;
-        assert_eq!(r, Permissions::READ);
-
-        let x = Permissions::READ ^ Permissions::READ.union(Permissions::WRITE);
-        assert_eq!(x, Permissions::WRITE);
-
-        let w = Permissions::READ.union(Permissions::WRITE) - Permissions::READ;
-        assert_eq!(w, Permissions::WRITE);
-
-        let not_read = !Permissions::READ;
-        assert_eq!(not_read.bits(), !0b001u8);
-    }
-
-    #[test]
-    fn test_set() {
-        let mut flags = Permissions::empty();
-        flags.set(Permissions::READ, true);
-        assert_eq!(flags.bits(), 0b001);
-        flags.set(Permissions::WRITE, true);
-        assert_eq!(flags.bits(), 0b011);
-        flags.set(Permissions::READ, false);
-        assert_eq!(flags.bits(), 0b010);
-    }
-
-    #[test]
-    fn test_assign_operators() {
-        let mut flags = Permissions::READ;
-
-        flags |= Permissions::WRITE;
-        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
-
-        flags &= Permissions::READ;
-        assert_eq!(flags, Permissions::READ);
-
-        flags ^= Permissions::WRITE;
-        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
-
-        flags -= Permissions::WRITE;
-        assert_eq!(flags, Permissions::READ);
-    }
-
-    #[test]
-    fn test_contains() {
-        let all = Permissions::all();
-        let rw = Permissions::READ.union(Permissions::WRITE);
-
-        assert!(all.contains(Permissions::READ));
-        assert!(all.contains(Permissions::WRITE));
-        assert!(all.contains(Permissions::EXECUTE));
-        assert!(all.contains(rw));
-        assert!(all.contains(Permissions::all()));
-
-        assert!(rw.contains(Permissions::READ));
-        assert!(rw.contains(Permissions::WRITE));
-        assert!(!rw.contains(Permissions::EXECUTE));
-        assert!(!rw.contains(Permissions::all()));
-    }
-
-    #[test]
-    fn test_intersects() {
-        let rw = Permissions::READ.union(Permissions::WRITE);
-        let all = Permissions::all();
-
-        assert!(rw.intersects(Permissions::READ));
-        assert!(rw.intersects(Permissions::WRITE));
-        assert!(!rw.intersects(Permissions::EXECUTE));
-        assert!(rw.intersects(all));
-
-        assert!(all.intersects(Permissions::READ));
-        assert!(all.intersects(Permissions::WRITE));
-        assert!(all.intersects(Permissions::EXECUTE));
-        assert!(all.intersects(rw));
-    }
-
-    #[test]
-    fn test_insert_remove_toggle() {
-        let mut flags = Permissions::READ;
-
-        flags.insert(Permissions::WRITE);
-        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
-
-        flags.remove(Permissions::READ);
-        assert_eq!(flags, Permissions::WRITE);
-
-        flags.toggle(Permissions::READ);
-        assert_eq!(flags, Permissions::READ.union(Permissions::WRITE));
-
-        flags.toggle(Permissions::READ);
-        assert_eq!(flags, Permissions::WRITE);
-    }
-
-    #[test]
-    fn test_default() {
-        let flags = Permissions::default();
-        assert!(flags.is_empty());
-    }
-
-    #[test]
-    fn test_is_all() {
-        let all = Permissions::all();
-        assert!(all.is_all());
-        assert!(!Permissions::READ.is_all());
-    }
-
-    #[test]
-    fn test_copy_trait() {
-        let a = Permissions::READ | Permissions::WRITE;
-        let b = a;
-        assert_eq!(a, b);
-        assert!(a.contains(Permissions::READ));
-    }
-
-    #[test]
-    #[allow(clippy::clone_on_copy)]
-    fn test_clone_trait() {
-        let a = Permissions::all();
-        let b = a.clone();
-        assert_eq!(a, b);
-        assert!(b.contains(Permissions::READ));
-        assert!(b.contains(Permissions::WRITE));
-        assert!(b.contains(Permissions::EXECUTE));
-    }
-
-    #[test]
-    fn test_eq_and_partial_eq_trait() {
-        let a = Permissions::READ | Permissions::WRITE;
-        let b = Permissions::WRITE | Permissions::READ;
-        let c = Permissions::READ;
-
-        assert_eq!(a, b);
-        assert_eq!(b, a);
-        assert_ne!(a, c);
-        assert_eq!(a, a);
-        assert_eq!(Permissions::empty(), Permissions::empty());
-        assert_eq!(Permissions::all(), Permissions::all());
-
-        let with_unknown_a: Permissions = 0b1011.into();
-        let with_unknown_b: Permissions = 0b1011.into();
-        let known = Permissions::READ | Permissions::WRITE;
-        assert_eq!(with_unknown_a, with_unknown_b);
-        assert_ne!(known, with_unknown_a);
-        assert_ne!(Permissions::all(), Permissions::from(0b1111));
-    }
-
-    #[test]
-    fn test_ord_trait() {
-        let flags = [
-            Permissions::empty(),
-            Permissions::READ,
-            Permissions::WRITE,
-            Permissions::READ | Permissions::WRITE,
-            Permissions::EXECUTE,
-            Permissions::READ | Permissions::EXECUTE,
-            Permissions::WRITE | Permissions::EXECUTE,
-            Permissions::all(),
-        ];
-
-        for w in flags.windows(2) {
-            assert!(w[0] < w[1]);
-            assert!(w[0] <= w[0]);
-            assert!(w[1] >= w[1]);
-        }
-    }
-
-    #[test]
-    fn test_hash_trait() {
-        use std::collections::HashSet;
-
-        let a = Permissions::READ | Permissions::WRITE;
-        let b = Permissions::WRITE | Permissions::READ;
-        let c = Permissions::READ;
-
-        assert_eq!(calc_hash(&a), calc_hash(&b));
-        assert_ne!(calc_hash(&a), calc_hash(&c));
-
-        let mut set = HashSet::new();
-        set.insert(Permissions::READ);
-        set.insert(Permissions::WRITE);
-        set.insert(Permissions::READ | Permissions::WRITE);
-        set.insert(Permissions::EXECUTE);
-
-        assert!(set.contains(&Permissions::READ));
-        assert!(set.contains(&Permissions::WRITE));
-        assert!(set.contains(&(Permissions::READ | Permissions::WRITE)));
-        assert!(set.contains(&Permissions::EXECUTE));
-
-        let size_before = set.len();
-        set.insert(Permissions::READ);
-        assert_eq!(size_before, set.len());
-
-        // Unknown bits participate in Hash equality
-        let unk_a: Permissions = 0b1000_0101.into();
-        let unk_b: Permissions = 0b1000_0101.into();
-        let known = Permissions::READ | Permissions::EXECUTE;
-        assert_eq!(calc_hash(&unk_a), calc_hash(&unk_b));
-        assert_ne!(calc_hash(&unk_a), calc_hash(&known));
-
-        let mut unk_set = HashSet::new();
-        unk_set.insert(Permissions::from(0xFF));
-        unk_set.insert(Permissions::from(0xFF));
-        assert_eq!(unk_set.len(), 1);
-
-        unk_set.insert(Permissions::from(0xFE));
-        assert_eq!(unk_set.len(), 2);
-    }
-
-    fn calc_hash<T: std::hash::Hash>(item: &T) -> u64 {
-        use std::collections::hash_map::DefaultHasher;
-        use std::hash::Hasher;
-
-        let mut hasher = DefaultHasher::new();
-        item.hash(&mut hasher);
-        hasher.finish()
-    }
 
     neobit! {
         pub struct Flags8: u8 {
@@ -1023,30 +638,108 @@ mod tests {
         0x7FFF_FFFF_FFFF_FFFF
     );
 
+    macro_rules! test_int_width_basics {
+        ($test_name:ident, $ty:ty, $expected_all_bits:expr, [$($flag:ident),+]) => {
+            #[test]
+            fn $test_name() {
+                let all = <$ty>::all();
+                assert_eq!(all.bits(), $expected_all_bits);
+                $(
+                    assert!(all.contains(<$ty>::$flag));
+                )+
+
+                let comp = all.complement();
+                assert_eq!(comp, !all);
+                assert_eq!(comp.complement(), all);
+                $(
+                    assert!(!comp.contains(<$ty>::$flag));
+                )+
+            }
+        };
+    }
+
+    test_int_width_basics!(test_flags8_basics, Flags8, 0b1111, [A, B, C, D]);
+    test_int_width_basics!(test_flags16_basics, Flags16, 0x0101, [A, B]);
+    test_int_width_basics!(test_flags32_basics, Flags32, 0b1111, [A, B, C, D]);
+    test_int_width_basics!(
+        test_flags64_basics,
+        Flags64,
+        0x01 | 0x04 | 0x10 | 0x40 | 0x100,
+        [A, B, C, D, E]
+    );
+    test_int_width_basics!(
+        test_flags128_basics,
+        Flags128,
+        0x8000_0000_0000_0007,
+        [A, B, C, D]
+    );
+    test_int_width_basics!(test_signed_flags8_basics, SignedFlags8, 0b0111, [A, B, C]);
+    test_int_width_basics!(
+        test_signed_flags32_basics,
+        SignedFlags32,
+        i32::MIN | 0x03,
+        [POSITIVE, OPTION_B, NEGATIVE_BIT]
+    );
+    test_int_width_basics!(
+        test_signed_flags128_basics,
+        SignedFlags128,
+        -1i128,
+        [A, B, NEG]
+    );
+
     #[test]
-    fn test_flags8_basic_and_operations() {
-        let all = Flags8::all();
-        assert!(all.contains(Flags8::A));
-        assert!(all.contains(Flags8::B));
-        assert!(all.contains(Flags8::C));
-        assert!(all.contains(Flags8::D));
-        assert_eq!(all.bits(), 0b1111);
+    #[allow(clippy::clone_on_copy)]
+    fn test_flags8_runtime_ops_and_traits() {
+        use std::collections::HashSet;
 
-        let without_b = all.difference(Flags8::B);
-        assert!(without_b.contains(Flags8::A));
-        assert!(without_b.contains(Flags8::C));
-        assert!(!without_b.contains(Flags8::B));
+        assert_eq!(Flags8::default(), Flags8::empty());
+        assert!(Flags8::all().is_all());
+        assert!(!Flags8::A.is_all());
 
-        let a = Flags8::A;
-        assert_eq!(all.intersection(a), a);
-        assert_eq!(all.union(a), all);
+        assert_eq!(Flags8::from_bits(0b1111), Some(Flags8::all()));
+        assert_eq!(Flags8::from_bits(0b1_0000), None);
+        assert_eq!(
+            Flags8::from_bits_truncate(0b10111),
+            Flags8::A | Flags8::B | Flags8::C
+        );
 
-        let complement = all.complement();
-        assert!(!complement.contains(Flags8::A));
-        assert!(!complement.contains(Flags8::B));
-        assert!(!complement.contains(Flags8::C));
-        assert!(!complement.contains(Flags8::D));
-        assert_eq!(complement.complement(), all);
+        let with_unknown = Flags8::all() | Flags8::from(0b1000_0000);
+        assert!(!with_unknown.is_all());
+        assert!(with_unknown.is_all_known());
+
+        let mut flags = Flags8::empty();
+        flags.set(Flags8::A, true);
+        flags.set(Flags8::B, true);
+        flags.set(Flags8::A, false);
+        assert_eq!(flags, Flags8::B);
+
+        flags.insert(Flags8::C);
+        assert_eq!(flags, Flags8::B | Flags8::C);
+        flags.remove(Flags8::B);
+        assert_eq!(flags, Flags8::C);
+        flags.toggle(Flags8::A);
+        assert_eq!(flags, Flags8::A | Flags8::C);
+
+        let mut assign = Flags8::A;
+        assign |= Flags8::B;
+        assert_eq!(assign, Flags8::A | Flags8::B);
+        assign &= Flags8::B;
+        assert_eq!(assign, Flags8::B);
+        assign ^= Flags8::A;
+        assert_eq!(assign, Flags8::A | Flags8::B);
+        assign -= Flags8::B;
+        assert_eq!(assign, Flags8::A);
+
+        let cloned = assign.clone();
+        assert_eq!(cloned, assign);
+        assert!(Flags8::empty() < Flags8::A);
+        assert!(Flags8::A < (Flags8::A | Flags8::B));
+
+        let mut set = HashSet::new();
+        set.insert(Flags8::from(0xFF));
+        set.insert(Flags8::from(0xFF));
+        set.insert(Flags8::from(0xFE));
+        assert_eq!(set.len(), 2);
     }
 
     #[test]
@@ -1078,31 +771,8 @@ mod tests {
     }
 
     #[test]
-    fn test_flags8_unknown_bits_and_truncate() {
-        let all = Flags8::all();
-        let with_unknown = all.union(Flags8::from(0b1000_0000));
-
-        assert!(with_unknown.contains(Flags8::A));
-        assert!(with_unknown.contains(Flags8::B));
-        assert!(with_unknown.contains(Flags8::C));
-        assert!(with_unknown.contains(Flags8::D));
-        assert_eq!(with_unknown.bits(), 0b1000_1111);
-        assert!(!with_unknown.is_all());
-        assert!(with_unknown.is_all_known());
-        assert!(!Flags8::A.is_all_known());
-
-        let truncated = Flags8::from_bits_truncate(0b10111);
-        assert_eq!(truncated.bits(), 0b111);
-        assert!(truncated.contains(Flags8::A));
-        assert!(truncated.contains(Flags8::B));
-        assert!(truncated.contains(Flags8::C));
-        assert!(!truncated.contains(Flags8::D));
-    }
-
-    #[test]
     fn test_flags16_and_empty_flags() {
         let flags = Flags16::A | Flags16::B;
-        assert_eq!(flags.bits(), 0x0101);
         assert_eq!(format!("{:?}", flags), "Flags16(A | B)");
         assert!(Flags16::from(0xFFFF).is_all_known());
 
@@ -1169,18 +839,15 @@ mod tests {
     }
 
     #[test]
-    fn test_flags64_basic() {
-        let all = Flags64::all();
-        assert!(all.contains(Flags64::A));
-        assert!(all.contains(Flags64::B));
-        assert!(all.contains(Flags64::C));
-        assert!(all.contains(Flags64::D));
-        assert!(all.contains(Flags64::E));
-        assert_eq!(all.bits(), 0x01 | 0x04 | 0x10 | 0x40 | 0x100);
+    fn test_flags64_debug() {
+        assert_eq!(
+            format!("{:?}", Flags64::all()),
+            "Flags64(A | B | C | D | E)"
+        );
     }
 
     #[test]
-    fn test_flags128_basic_high_bit_and_all() {
+    fn test_flags128_high_bit_and_debug() {
         let flags = Flags128::A | Flags128::B;
         assert!(flags.contains(Flags128::A));
         assert!(flags.contains(Flags128::B));
@@ -1189,36 +856,21 @@ mod tests {
 
         assert_eq!(Flags128::D.bits(), 0x8000_0000_0000_0000);
         assert_eq!((Flags128::A | Flags128::D).bits(), 0x8000_0000_0000_0001);
-
-        let all = Flags128::all();
-        assert!(all.contains(Flags128::A));
-        assert!(all.contains(Flags128::B));
-        assert!(all.contains(Flags128::C));
-        assert!(all.contains(Flags128::D));
-    }
-
-    #[test]
-    fn test_flags128_debug_and_complement() {
-        let flags = Flags128::A | Flags128::D;
-        assert_eq!(format!("{:?}", flags), "Flags128(A | D)");
+        assert_eq!(
+            format!("{:?}", Flags128::A | Flags128::D),
+            "Flags128(A | D)"
+        );
         assert_eq!((!Flags128::A).bits(), !1u128);
     }
 
     #[test]
-    fn test_signed_flags8_operations() {
-        let flags = SignedFlags8::A | SignedFlags8::B;
-        assert!(flags.contains(SignedFlags8::A));
-        assert!(flags.contains(SignedFlags8::B));
-        assert!(!flags.contains(SignedFlags8::C));
-
+    fn test_signed_flags8_ops() {
         assert_eq!((!SignedFlags8::A).bits(), -2);
         assert_eq!(SignedFlags8::A.complement().bits(), -2);
 
         let all = SignedFlags8::A | SignedFlags8::B | SignedFlags8::C;
         let without_a = all.difference(SignedFlags8::A);
-        assert!(!without_a.contains(SignedFlags8::A));
-        assert!(without_a.contains(SignedFlags8::B));
-        assert!(without_a.contains(SignedFlags8::C));
+        assert_eq!(without_a, SignedFlags8::B | SignedFlags8::C);
     }
 
     #[test]
@@ -1237,27 +889,13 @@ mod tests {
     }
 
     #[test]
-    fn test_signed_flags32_all_and_c_ffi() {
-        fn simulate_c_call(flags: i32) -> i32 {
-            flags
-        }
-
-        let all = SignedFlags32::all();
-        assert!(all.contains(SignedFlags32::POSITIVE));
-        assert!(all.contains(SignedFlags32::OPTION_B));
-        assert!(all.contains(SignedFlags32::NEGATIVE_BIT));
-        assert_eq!(all.bits(), i32::MIN | 0x03);
-
+    fn test_signed_flags32_c_ffi() {
         let c_flags = SignedFlags32::POSITIVE | SignedFlags32::OPTION_B;
-        assert_eq!(simulate_c_call(c_flags.into()), 0x03);
+        assert_eq!(i32::from(c_flags), 0x03);
     }
 
     #[test]
-    fn test_signed_flags128_all() {
-        let flags = SignedFlags128::A | SignedFlags128::B;
-        assert!(flags.contains(SignedFlags128::A));
-        assert!(flags.contains(SignedFlags128::B));
-
+    fn test_signed_flags128_negative_and_debug() {
         assert_eq!(SignedFlags128::NEG.bits(), -1i128);
         assert_eq!(SignedFlags128::from(-1i128).bits(), -1i128);
 

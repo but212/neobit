@@ -42,6 +42,9 @@ jobs:
             os: ubuntu-latest
       fail-fast: false
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-rust
         with:
           toolchain: ${{ matrix.rust }}
@@ -52,6 +55,9 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-rust
         with:
           components: rustfmt, clippy
@@ -64,6 +70,9 @@ jobs:
     name: Build Docs
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-rust
         with:
           toolchain: nightly
@@ -77,6 +86,9 @@ jobs:
     name: Security Audit
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-rust
         with:
           cache: "false"
@@ -105,6 +117,9 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-rust
         with:
           toolchain: nightly
